@@ -1,4 +1,4 @@
-import { backLink, secondaryButton } from '../../lib/ui'
+import { backLink } from '../../lib/ui'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
@@ -18,7 +18,6 @@ import {
 } from '../../lib/exam-session'
 import type { AttemptSync, ExamSessionQuestion } from '../../types/exam-attempt'
 import { formatRemainingTime } from '../../types/exam-attempt'
-import { SITE_NAME } from '../../lib/brand'
 import {
   clearExamFlags,
   examFlagsKey,
@@ -460,13 +459,10 @@ export function ExamTakePage() {
     .filter((index) => isVisible(index))
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-20 border-b border-gray-200 bg-white px-4 py-3 sm:px-6 sm:py-4">
-        <div className="mx-auto flex max-w-3xl items-start justify-between gap-3">
+    <div className="flex h-[100dvh] flex-col overflow-hidden">
+      <header className="shrink-0 border-b border-gray-200 bg-white px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="hidden text-xs font-medium uppercase tracking-wide text-gray-500 sm:block">
-              {SITE_NAME}
-            </p>
             <h1 className="truncate text-sm font-semibold text-gray-900 sm:text-base">
               {sync.exam_title}
             </h1>
@@ -477,7 +473,17 @@ export function ExamTakePage() {
               </p>
             )}
           </div>
-          <div className="shrink-0 text-right">
+          <div className="flex shrink-0 items-center gap-5">
+          <button
+            ref={finishButtonRef}
+            type="button"
+            onClick={() => setShowConfirm(true)}
+            disabled={submitting}
+            className={`min-h-10 rounded-md border border-gray-300 bg-white px-3.5 py-1.5 text-sm font-medium text-gray-700 hover:border-gray-400 hover:bg-gray-50 disabled:opacity-50 ${focusRing}`}
+          >
+            {isScheduled ? 'Erken bitir' : 'Sınavı bitir'}
+          </button>
+          <div className="text-right">
             <p className="text-xs text-gray-500">Kalan süre</p>
             <p className={`text-xl font-semibold sm:text-lg ${timerClass}`}>
               {formatRemainingTime(remainingSeconds)}
@@ -496,25 +502,39 @@ export function ExamTakePage() {
               {saveStatus.text}
             </p>
           </div>
+          </div>
         </div>
       </header>
 
       {error && (
-        <p role="alert" className="mx-auto mt-4 max-w-3xl px-4 text-sm text-red-700 sm:px-6">
+        <p role="alert" className="mx-auto mt-3 w-full max-w-3xl shrink-0 px-4 text-sm text-red-700 sm:px-6">
           {error}
         </p>
       )}
       {queueState.rejected > 0 && (
-        <p className="mx-auto mt-4 max-w-3xl px-4 text-sm text-red-700 sm:px-6">
+        <p className="mx-auto mt-3 w-full max-w-3xl shrink-0 px-4 text-sm text-red-700 sm:px-6">
           {queueState.rejected} cevap sunucu tarafından kabul edilmedi.
         </p>
       )}
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <main className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-y-auto px-4 py-5 sm:px-6">
+        {/* my-auto centres the question vertically; when it is taller than the space it simply scrolls */}
+        <div className="my-auto">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-gray-500">
             Soru {currentQuestion.sort_order} / {questions.length}
           </p>
+          <div className="flex items-center gap-2">
+          {currentQuestion.selected_option_id && (
+            <button
+              type="button"
+              onClick={handleClearAnswer}
+              disabled={inputsLocked}
+              className={`min-h-10 rounded-md px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50 ${focusRing}`}
+            >
+              Cevabı temizle
+            </button>
+          )}
           <button
             type="button"
             aria-pressed={currentFlagged}
@@ -527,22 +547,23 @@ export function ExamTakePage() {
           >
             {currentFlagged ? '⚑ İşaretli – kaldır' : '⚐ Sonra dön'}
           </button>
+          </div>
         </div>
 
-        <p className="mb-6 whitespace-pre-line break-words text-base leading-relaxed text-gray-900 sm:mb-8 sm:text-lg [overflow-wrap:anywhere]">
+        <p className="mb-5 whitespace-pre-line break-words text-base leading-relaxed text-gray-900 sm:text-[17px] [overflow-wrap:anywhere]">
           {currentQuestion.question_text}
         </p>
 
-        <fieldset className="space-y-3" disabled={inputsLocked}>
+        <fieldset className="space-y-2" disabled={inputsLocked}>
           <legend className="sr-only">Cevap seçenekleri</legend>
           {currentQuestion.options.map((option) => {
             const selected = currentQuestion.selected_option_id === option.id
             return (
               <label
                 key={option.id}
-                className={`flex min-h-12 cursor-pointer touch-manipulation items-start gap-3 rounded-md border px-4 py-3 text-sm transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue-600 sm:text-base ${
+                className={`flex min-h-11 cursor-pointer touch-manipulation items-start gap-3 rounded-md border px-4 py-2.5 text-sm transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue-600 sm:text-base ${
                   selected
-                    ? 'border-gray-900 bg-gray-50'
+                    ? 'border-blue-600 bg-blue-50 dark:border-blue-500 dark:bg-blue-950/40'
                     : 'border-gray-200 hover:border-gray-400'
                 }`}
               >
@@ -564,52 +585,13 @@ export function ExamTakePage() {
           })}
         </fieldset>
 
-        {currentQuestion.selected_option_id && (
-          <button
-            type="button"
-            onClick={handleClearAnswer}
-            disabled={inputsLocked}
-            className={`mt-4 ${secondaryButton}`}
-          >
-            Cevabı temizle
-          </button>
-        )}
+        </div>
       </main>
 
-      <footer className="sticky bottom-0 z-20 border-t border-gray-200 bg-white px-4 py-3 sm:px-6 sm:py-4">
+      <footer className="shrink-0 border-t border-gray-200 bg-white px-4 py-3 sm:px-6">
         <div className="mx-auto max-w-3xl">
           <div
-            role="group"
-            aria-label="Soru filtresi"
-            className="mb-3 flex flex-wrap gap-2"
-          >
-            {(Object.keys(filterLabels) as QuestionFilter[]).map((key) => {
-              const count =
-                key === 'all'
-                  ? questions.length
-                  : key === 'blank'
-                    ? blankCount
-                    : flaggedCount
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={filter === key}
-                  onClick={() => setFilter(key)}
-                  className={`min-h-9 rounded-full border px-3 py-1 text-xs font-medium ${focusRing} ${
-                    filter === key
-                      ? 'border-blue-600 bg-blue-600 dark:bg-blue-500 text-white'
-                      : 'border-gray-300 text-gray-700 hover:bg-gray-50'
-                  }`}
-                >
-                  {filterLabels[key]} ({count})
-                </button>
-              )
-            })}
-          </div>
-
-          <div
-            className="mb-3 flex max-h-24 flex-wrap gap-2 overflow-y-auto overscroll-contain"
+            className="mb-2 -mt-1.5 flex max-h-24 flex-wrap gap-1.5 overflow-y-auto overscroll-contain pr-1.5 pt-1.5"
             role="group"
             aria-label="Sorular"
           >
@@ -649,35 +631,85 @@ export function ExamTakePage() {
             )}
           </div>
 
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex gap-2">
+          <div className="flex items-center justify-between gap-3">
               <button
                 type="button"
                 disabled={prevIndex === null}
                 onClick={() => prevIndex !== null && setCurrentIndex(prevIndex)}
-                className={`min-h-11 rounded-md border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-40 ${focusRing}`}
+                className={`min-h-11 rounded-md px-4 py-2 text-sm border border-blue-600 bg-blue-600 font-semibold text-white shadow-sm transition hover:border-blue-700 hover:bg-blue-700 disabled:cursor-not-allowed dark:border-blue-500 dark:bg-blue-500 dark:hover:border-blue-400 dark:hover:bg-blue-400 ${focusRing}`}
               >
                 Önceki
               </button>
+            <div className="hidden sm:block">
+          <div
+            role="group"
+            aria-label="Soru filtresi"
+            className="flex flex-wrap gap-1.5"
+          >
+            {(Object.keys(filterLabels) as QuestionFilter[]).map((key) => {
+              const count =
+                key === 'all'
+                  ? questions.length
+                  : key === 'blank'
+                    ? blankCount
+                    : flaggedCount
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={filter === key}
+                  onClick={() => setFilter(key)}
+                  className={`min-h-9 rounded-full border px-3 py-1 text-xs font-medium ${focusRing} ${
+                    filter === key
+                      ? 'border-blue-600 bg-blue-600 dark:bg-blue-500 text-white'
+                      : 'border-gray-300 text-gray-700 hover:bg-gray-50'
+                  }`}
+                >
+                  {filterLabels[key]} ({count})
+                </button>
+              )
+            })}
+          </div>
+            </div>
               <button
                 type="button"
                 disabled={nextIndex === null}
                 onClick={() => nextIndex !== null && setCurrentIndex(nextIndex)}
-                className={`min-h-11 rounded-md border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-40 ${focusRing}`}
+                className={`min-h-11 rounded-md px-4 py-2 text-sm border border-blue-600 bg-blue-600 font-semibold text-white shadow-sm transition hover:border-blue-700 hover:bg-blue-700 disabled:cursor-not-allowed dark:border-blue-500 dark:bg-blue-500 dark:hover:border-blue-400 dark:hover:bg-blue-400 ${focusRing}`}
               >
                 Sonraki
               </button>
-            </div>
-
-            <button
-              ref={finishButtonRef}
-              type="button"
-              onClick={() => setShowConfirm(true)}
-              disabled={submitting}
-              className={`min-h-11 rounded-md bg-blue-600 dark:bg-blue-500 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 dark:hover:bg-blue-400 disabled:opacity-50 ${focusRing}`}
-            >
-              {isScheduled ? 'Erken bitir' : 'Sınavı bitir'}
-            </button>
+          </div>
+          <div className="mt-2 sm:hidden">
+          <div
+            role="group"
+            aria-label="Soru filtresi (mobil)"
+            className="flex flex-wrap gap-1.5"
+          >
+            {(Object.keys(filterLabels) as QuestionFilter[]).map((key) => {
+              const count =
+                key === 'all'
+                  ? questions.length
+                  : key === 'blank'
+                    ? blankCount
+                    : flaggedCount
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={filter === key}
+                  onClick={() => setFilter(key)}
+                  className={`min-h-9 rounded-full border px-3 py-1 text-xs font-medium ${focusRing} ${
+                    filter === key
+                      ? 'border-blue-600 bg-blue-600 dark:bg-blue-500 text-white'
+                      : 'border-gray-300 text-gray-700 hover:bg-gray-50'
+                  }`}
+                >
+                  {filterLabels[key]} ({count})
+                </button>
+              )
+            })}
+          </div>
           </div>
         </div>
       </footer>

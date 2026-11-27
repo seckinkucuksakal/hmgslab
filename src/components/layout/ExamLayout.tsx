@@ -1,3 +1,5 @@
+import { Suspense } from 'react'
+import { PageLoading } from '../PageLoading'
 import { Outlet } from 'react-router-dom'
 import { ThemeToggle } from '../ThemeToggle'
 
@@ -7,7 +9,9 @@ export function ExamLayout() {
       <div className="absolute right-4 top-4 z-10">
         <ThemeToggle compact />
       </div>
-      <Outlet />
+      <Suspense fallback={<PageLoading />}>
+          <Outlet />
+        </Suspense>
     </div>
   )
 }

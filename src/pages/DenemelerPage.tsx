@@ -12,7 +12,8 @@ import {
   startExamAttempt,
   syncExamAttempt,
 } from '../lib/exam-session'
-import { formatIstanbulDateTimeShort } from '../lib/istanbul-time'
+import { ISTANBUL_TZ } from '../lib/istanbul-time'
+import { PageLoading } from '../components/PageLoading'
 import { enrollInExam, formatTry, getMyCredits, notifyCreditsChanged } from '../lib/credits'
 import { useConfirm } from '../hooks/useConfirm'
 import { ExamCheckoutDialog } from '../components/ExamCheckoutDialog'
@@ -199,7 +200,7 @@ export function DenemelerPage() {
         <>
           <span className="font-medium text-gray-900 dark:text-slate-100">{exam.title}</span>
           {exam.exam_mode === 'scheduled'
-            ? ' için ücretsiz deneme hakkını kullanacaksın. Sınava katılmazsan hakkın giriş süresi bitince geri verilir.'
+            ? ' için ücretsiz deneme hakkını kullanacaksın. Sınav başladıktan sonra 10 dakika içinde girmezsen hakkın yanar.'
             : ' için ücretsiz deneme hakkını kullanacaksın. Bu denemeyi dilediğin kadar tekrar çözebilirsin.'}
         </>
       ),
@@ -326,22 +327,11 @@ export function DenemelerPage() {
     )
   }
 
+  const featured = pickFeatured(exams)
+  const rest = exams.filter((exam) => exam !== featured)
+
   return (
     <div>
-      <h1 className="text-2xl font-semibold text-gray-900 dark:text-slate-100">Denemeler</h1>
-      <p className="mt-2 max-w-xl text-sm text-gray-600 dark:text-slate-400">
-        Aktif HMGSlab deneme ve canlı sınavlarını buradan takip edebilirsin. İlk denemen
-        ücretsiz; sonraki her deneme {formatTry(DEFAULT_PRICE_KURUS)}.
-      </p>
-
-      {hasFreeEntry && (
-        <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-green-50 px-3 py-1 text-sm font-medium text-green-800 ring-1 ring-green-600/20 dark:bg-green-950/40 dark:text-green-300">
-          {freeEntries === 1
-            ? '1 ücretsiz denemen var'
-            : `${freeEntries} ücretsiz denemen var`}
-        </p>
-      )}
-
       {error && (
         <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
           {error}
@@ -369,42 +359,54 @@ export function DenemelerPage() {
       )}
 
       {loading ? (
-        <p className="mt-6 text-sm text-gray-500">Yükleniyor…</p>
+        <PageLoading label="Denemeler yükleniyor…" />
       ) : exams.length === 0 && loadError ? null : exams.length === 0 ? (
-        <p className="mt-6 text-sm text-gray-600">Şu an başlatılabilir deneme bulunmuyor.</p>
+        <p className="mt-6 text-sm text-gray-500 dark:text-slate-400">Şu an açık deneme yok.</p>
       ) : (
-        <ul className="mt-6 divide-y divide-gray-200 border-y border-gray-200 dark:divide-slate-800 dark:border-slate-800">
-          {exams.map((exam) => (
-            <li key={exam.id} className="py-4">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base font-semibold text-gray-900 dark:text-slate-100">
-                      {exam.title}
-                    </h2>
-                    <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-slate-800 dark:text-slate-300">
-                      {exam.exam_mode === 'practice' && exam.finalized_attempt_id
-                        ? 'Tamamlandı'
-                        : liveExamStateLabels[exam.live_state]}
-                    </span>
-                    {exam.is_enrolled && !exam.finalized_attempt_id && (
-                      <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-950/40 dark:text-green-400">
-                        Kayıtlısın
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">
-                    {exam.question_count} soru · {exam.duration_minutes} dk
-                    {exam.exam_mode === 'scheduled' &&
-                      exam.scheduled_start_at &&
-                      ` · ${formatIstanbulDateTimeShort(exam.scheduled_start_at)}`}
+        <>
+          {featured && (
+            <section className="rounded-xl border border-blue-100 bg-blue-50/70 px-5 py-4 dark:border-blue-900/60 dark:bg-blue-950/30">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-blue-700 dark:text-blue-300">
+                    {whenLabel(featured)}
+                    {statusNote(featured) && ` · ${statusNote(featured)}`}
+                  </p>
+                  <h2 className="mt-1 font-semibold text-gray-900 dark:text-slate-100">{featured.title}</h2>
+                  <p className="mt-0.5 text-sm text-gray-500 dark:text-slate-400">
+                    {featured.question_count} soru · {featured.duration_minutes} dk
                   </p>
                 </div>
-                {renderActions(exam)}
+                <div className="sm:shrink-0">{renderActions(featured)}</div>
               </div>
-            </li>
-          ))}
-        </ul>
+            </section>
+          )}
+
+          {rest.length > 0 && (
+            <ul className={`${featured ? 'mt-6' : ''} divide-y divide-gray-200 border-y border-gray-200 dark:divide-slate-800 dark:border-slate-800`}>
+              {rest.map((exam) => (
+                <li
+                  key={exam.id}
+                  className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+                >
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-gray-900 dark:text-slate-100">{exam.title}</h3>
+                    <p className="mt-0.5 text-sm text-gray-500 dark:text-slate-400">
+                      {exam.question_count} soru · {exam.duration_minutes} dk
+                      {statusNote(exam) && (
+                        <>
+                          {' · '}
+                          <span className={statusNoteTone(exam)}>{statusNote(exam)}</span>
+                        </>
+                      )}
+                    </p>
+                  </div>
+                  <div className="sm:shrink-0">{renderActions(exam)}</div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
 
       {checkoutExam && (
@@ -419,4 +421,56 @@ export function DenemelerPage() {
       )}
     </div>
   )
+}
+
+
+function whenLabel(exam: StudentExamListItem): string {
+  if (exam.exam_mode !== 'scheduled' || !exam.scheduled_start_at) return 'Serbest'
+  return new Intl.DateTimeFormat('tr-TR', {
+    timeZone: ISTANBUL_TZ,
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date(exam.scheduled_start_at))
+}
+
+function statusNote(exam: StudentExamListItem): string | null {
+  if (exam.exam_mode === 'practice') return exam.finalized_attempt_id ? 'Tamamlandı' : null
+  if (exam.is_enrolled && !exam.finalized_attempt_id && exam.live_state === 'upcoming') {
+    return 'Kayıtlısın'
+  }
+  if (exam.live_state === 'upcoming') return null
+  return liveExamStateLabels[exam.live_state]
+}
+
+function statusNoteTone(exam: StudentExamListItem): string {
+  switch (exam.live_state) {
+    case 'upcoming':
+    case 'lobby_open':
+    case 'in_progress_entry_open':
+      return 'text-emerald-700 dark:text-emerald-400'
+    case 'in_progress_entry_closed':
+    case 'results_pending':
+      return 'text-amber-700 dark:text-amber-400'
+    default:
+      return 'text-gray-500 dark:text-slate-400'
+  }
+}
+
+/** The exam worth putting on top: live now, else the soonest upcoming; past exams are never featured. */
+function pickFeatured(exams: StudentExamListItem[]): StudentExamListItem | null {
+  const live = exams.find(
+    (exam) =>
+      exam.exam_mode === 'scheduled' &&
+      (exam.live_state === 'lobby_open' ||
+        exam.live_state === 'in_progress_entry_open' ||
+        exam.live_state === 'in_progress_entry_closed'),
+  )
+  if (live) return live
+  const upcoming = exams.filter(
+    (exam) => exam.exam_mode === 'scheduled' && exam.live_state === 'upcoming',
+  )
+  return upcoming[upcoming.length - 1] ?? null
 }

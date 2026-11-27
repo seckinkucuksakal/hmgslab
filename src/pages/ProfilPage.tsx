@@ -242,7 +242,7 @@ export function ProfilPage() {
           <button
             type="submit"
             disabled={nameLoading}
-            className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 dark:bg-blue-500 dark:hover:bg-blue-400"
+            className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400"
           >
             {nameLoading ? 'Kaydediliyor…' : 'Adı kaydet'}
           </button>
@@ -251,7 +251,6 @@ export function ProfilPage() {
 
       <SettingsSection
         title="Denemelerim ve ödemeler"
-        description="İlk denemen ücretsiz; sonraki her deneme ayrı ayrı satın alınır."
       >
         {creditsError ? (
           <p className="text-sm text-red-700 dark:text-red-300">
@@ -359,7 +358,7 @@ export function ProfilPage() {
               setShowPasswordForm(true)
               setPasswordError(null)
             }}
-            className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="rounded-md px-4 py-2 text-sm border border-blue-600 bg-blue-600 font-semibold text-white shadow-sm transition hover:border-blue-700 hover:bg-blue-700 disabled:cursor-not-allowed dark:border-blue-500 dark:bg-blue-500 dark:hover:border-blue-400 dark:hover:bg-blue-400"
           >
             Şifre değiştir
           </button>
@@ -405,7 +404,7 @@ export function ProfilPage() {
               <button
                 type="submit"
                 disabled={passwordLoading}
-                className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 dark:bg-blue-500 dark:hover:bg-blue-400"
+                className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400"
               >
                 {passwordLoading ? 'Güncelleniyor…' : 'Şifreyi güncelle'}
               </button>
@@ -496,7 +495,7 @@ export function ProfilPage() {
                 type="button"
                 onClick={closeDeleteModal}
                 disabled={deleteLoading}
-                className="rounded-md border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="rounded-md px-4 py-2 text-sm border border-blue-600 bg-blue-600 font-semibold text-white shadow-sm transition hover:border-blue-700 hover:bg-blue-700 disabled:cursor-not-allowed dark:border-blue-500 dark:bg-blue-500 dark:hover:border-blue-400 dark:hover:bg-blue-400"
               >
                 Vazgeç
               </button>

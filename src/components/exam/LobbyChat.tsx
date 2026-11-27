@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { LobbyFeedItem } from '../../hooks/useExamLobby'
 import { formatIstanbulTime } from '../../lib/istanbul-time'
 import { avatarColor, getLobbyErrorMessage, initialOf } from '../../lib/lobby'
+import { primaryButton } from '../../lib/ui'
 
 type LobbyChatProps = {
   me: string
@@ -43,21 +44,21 @@ export function LobbyChat({ me, feed, chatOpen, connected, onSend }: LobbyChatPr
   return (
     <section
       aria-label="Salon sohbeti"
-      className="flex h-full min-h-[22rem] flex-col rounded-2xl border border-gray-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+      className="flex h-full min-h-[22rem] flex-col rounded-xl border border-gray-200 bg-white dark:border-slate-800 dark:bg-slate-900"
     >
       <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3 dark:border-slate-800">
-        <h2 className="text-sm font-semibold text-gray-900 dark:text-slate-100">Salon sohbeti</h2>
+        <h2 className="text-sm font-semibold text-gray-900 dark:text-slate-100">Sohbet</h2>
         <span
           className={[
             'flex items-center gap-1.5 text-xs',
-            connected ? 'text-green-700 dark:text-green-400' : 'text-gray-400',
+            connected ? 'text-gray-500 dark:text-slate-400' : 'text-gray-400',
           ].join(' ')}
         >
           <span
             aria-hidden
-            className={['h-1.5 w-1.5 rounded-full', connected ? 'bg-green-500' : 'bg-gray-300'].join(' ')}
+            className={['h-1.5 w-1.5 rounded-full', connected ? 'bg-emerald-500' : 'bg-gray-300'].join(' ')}
           />
-          {connected ? 'Canlı' : 'Bağlanıyor…'}
+          {connected ? 'Bağlı' : 'Bağlanıyor…'}
         </span>
       </div>
 
@@ -69,7 +70,7 @@ export function LobbyChat({ me, feed, chatOpen, connected, onSend }: LobbyChatPr
       >
         {feed.length === 0 && (
           <p className="pt-6 text-center text-xs text-gray-400 dark:text-slate-500">
-            Henüz mesaj yok. Selam vererek başla!
+            Henüz mesaj yok.
           </p>
         )}
         {feed.map((item) => {
@@ -79,10 +80,8 @@ export function LobbyChat({ me, feed, chatOpen, connected, onSend }: LobbyChatPr
                 key={item.id}
                 className="text-center text-xs text-gray-500 dark:text-slate-400"
               >
-                <span className="rounded-full bg-gray-100 px-2.5 py-0.5 dark:bg-slate-800">
-                  <span className="font-medium text-gray-700 dark:text-slate-300">{item.name}</span>{' '}
-                  salona girdi · {formatIstanbulTime(item.at).slice(0, 5)}
-                </span>
+                <span className="font-medium text-gray-600 dark:text-slate-300">{item.name}</span>{' '}
+                salona girdi · {formatIstanbulTime(item.at).slice(0, 5)}
               </p>
             )
           }
@@ -110,10 +109,10 @@ export function LobbyChat({ me, feed, chatOpen, connected, onSend }: LobbyChatPr
                 )}
                 <p
                   className={[
-                    'inline-block whitespace-pre-wrap break-words rounded-2xl px-3 py-1.5 text-left text-sm',
+                    'inline-block whitespace-pre-wrap break-words rounded-lg px-3 py-1.5 text-left text-sm',
                     mine
-                      ? 'rounded-br-md bg-blue-600 text-white'
-                      : 'rounded-bl-md bg-gray-100 text-gray-900 dark:bg-slate-800 dark:text-slate-100',
+                      ? 'bg-blue-600 text-white dark:bg-blue-500'
+                      : 'bg-gray-100 text-gray-900 dark:bg-slate-800 dark:text-slate-100',
                   ].join(' ')}
                 >
                   {message.body}
@@ -150,7 +149,7 @@ export function LobbyChat({ me, feed, chatOpen, connected, onSend }: LobbyChatPr
             <button
               type="submit"
               disabled={sending || !draft.trim()}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40 dark:bg-blue-500 dark:hover:bg-blue-400"
+              className={primaryButton}
             >
               Gönder
             </button>

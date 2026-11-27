@@ -1,4 +1,5 @@
-import { avatarColor, initialOf } from '../../lib/lobby'
+import type { ReactNode } from 'react'
+import { initialOf } from '../../lib/lobby'
 
 type ExamHallProps = {
   me: string
@@ -7,119 +8,154 @@ type ExamHallProps = {
   /** user ids currently in the room */
   online: string[]
   enrolledCount: number
-  boardText: string
+  /** Countdown / status block shown at the top of the hall. */
+  headline: ReactNode
+  /** Fact strip under the seat map. */
+  footer: ReactNode
+  /** Transient notice (e.g. "X salona girdi"). */
+  notice?: ReactNode
 }
 
-// 4 desks per row on phones, 6 from sm up; rows are filled in multiples of 12
-const ROW_FILL = 12
+const SEATS_PER_SIDE = 4
+const SEATS_PER_ROW = SEATS_PER_SIDE * 2
+const MIN_ROWS = 3
+const ROW_LETTERS = 'ABCDEFGHIJKLMNOPRSTUVYZ'
 
 type Seat =
-  | { kind: 'present'; userId: string; name: string; isMe: boolean }
-  | { kind: 'away'; userId: string; name: string }
+  | { kind: 'taken'; userId: string; name: string; isMe: boolean; present: boolean }
   | { kind: 'empty'; key: string }
 
-function Desk({ seat }: { seat: Seat }) {
-  return (
-    <div className="flex flex-col items-center gap-1.5">
-      <div className="relative h-11 w-11">
-        {seat.kind === 'present' ? (
-          <>
-            <span
-              className={[
-                'flex h-11 w-11 items-center justify-center rounded-full text-base font-semibold text-white shadow-md transition',
-                avatarColor(seat.userId),
-                seat.isMe ? 'ring-4 ring-blue-200 dark:ring-blue-900' : 'ring-2 ring-white dark:ring-slate-900',
-              ].join(' ')}
-              title={seat.name}
-            >
-              {initialOf(seat.name)}
-            </span>
-            <span
-              aria-hidden
-              className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full bg-green-500 ring-2 ring-white dark:ring-slate-900"
-            />
-          </>
-        ) : seat.kind === 'away' ? (
-          <span
-            className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-dashed border-gray-300 text-sm font-medium text-gray-400 dark:border-slate-600 dark:text-slate-500"
-            title={`${seat.name} · henüz salonda değil`}
-          >
-            {initialOf(seat.name)}
-          </span>
-        ) : (
-          <span className="block h-11 w-11" />
-        )}
-      </div>
-      {/* the desk */}
-      <div
-        className={[
-          'h-2.5 w-14 rounded-sm shadow-inner',
-          seat.kind === 'present'
-            ? 'bg-amber-700/70 dark:bg-amber-800/80'
-            : 'bg-amber-700/25 dark:bg-amber-900/40',
-        ].join(' ')}
-      />
+function SeatCell({ seat, code }: { seat: Seat; code: string }) {
+  if (seat.kind === 'empty') {
+    return (
       <span
-        className={[
-          'max-w-[4.5rem] truncate text-[11px] leading-tight',
-          seat.kind === 'present'
-            ? 'font-medium text-gray-800 dark:text-slate-200'
-            : 'text-gray-400 dark:text-slate-500',
-        ].join(' ')}
-      >
-        {seat.kind === 'present' ? (seat.isMe ? 'Sen' : seat.name) : seat.kind === 'away' ? seat.name : ' '}
-      </span>
-    </div>
+        aria-hidden
+        className="h-8 w-8 rounded-md bg-gray-50 ring-1 ring-inset ring-gray-200/80 dark:bg-slate-800/40 dark:ring-slate-700/50 sm:h-10 sm:w-10 xl:h-12 xl:w-12"
+      />
+    )
+  }
+
+  const label = `${code} · ${seat.isMe ? 'Sen' : seat.name}${seat.present ? '' : ' (henüz gelmedi)'}`
+  const style = seat.isMe
+    ? 'bg-blue-600 text-white shadow-[0_0_0_3px_rgba(37,99,235,0.18)] dark:bg-blue-500'
+    : seat.present
+      ? 'bg-gray-800 text-white dark:bg-slate-200 dark:text-slate-900'
+      : 'bg-white text-gray-400 ring-1 ring-inset ring-gray-300 dark:bg-slate-900 dark:text-slate-500 dark:ring-slate-600'
+
+  return (
+    <span
+      title={label}
+      aria-label={label}
+      className={`relative flex h-8 w-8 items-center justify-center rounded-md text-xs font-semibold transition-colors duration-500 sm:h-10 sm:w-10 xl:h-12 xl:w-12 xl:text-sm ${style}`}
+    >
+      {initialOf(seat.name)}
+      {seat.present && !seat.isMe && (
+        <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" />
+      )}
+    </span>
   )
 }
 
-/** A classroom: board on top, a desk per enrolled participant, people at their desks. */
-export function ExamHall({ me, participants, online, enrolledCount, boardText }: ExamHallProps) {
-  // only people the server lists as enrolled are ever shown
+/**
+ * The exam hall as a top-down seat map: everyone enrolled has a fixed seat
+ * (stable order, so nobody jumps around), filled when they are in the room.
+ */
+export function ExamHall({ me, participants, online, enrolledCount, headline, footer, notice }: ExamHallProps) {
   const onlineSet = new Set(online.filter((id) => id === me || id in participants))
-  const presentIds = [me, ...online.filter((id) => id !== me)].filter((id) => onlineSet.has(id) || id === me)
-  const awayIds = Object.keys(participants).filter((id) => !onlineSet.has(id) && id !== me)
+  onlineSet.add(me)
 
-  const seats: Seat[] = [
-    ...presentIds.map<Seat>((id) => ({
-      kind: 'present',
-      userId: id,
-      name: participants[id] ?? 'Katılımcı',
-      isMe: id === me,
-    })),
-    ...awayIds.map<Seat>((id) => ({ kind: 'away', userId: id, name: participants[id] })),
-  ]
-  const total = Math.max(ROW_FILL, Math.ceil(Math.max(seats.length, enrolledCount) / ROW_FILL) * ROW_FILL)
-  for (let i = seats.length; i < total; i++) seats.push({ kind: 'empty', key: `empty-${i}` })
+  const enrolled = me in participants ? Object.keys(participants) : [me, ...Object.keys(participants)]
+  const ordered = [...enrolled].sort((a, b) => a.localeCompare(b))
+  const taken: Seat[] = ordered.map((id) => ({
+    kind: 'taken',
+    userId: id,
+    name: participants[id] || 'Katılımcı',
+    isMe: id === me,
+    present: onlineSet.has(id),
+  }))
 
-  const presentCount = presentIds.length
+  const seatCount = Math.max(
+    MIN_ROWS * SEATS_PER_ROW,
+    Math.ceil(Math.max(taken.length, enrolledCount) / SEATS_PER_ROW) * SEATS_PER_ROW,
+  )
+  const seats: Seat[] = [...taken]
+  for (let i = seats.length; i < seatCount; i++) seats.push({ kind: 'empty', key: `empty-${i}` })
+
+  const rows: Seat[][] = []
+  for (let i = 0; i < seats.length; i += SEATS_PER_ROW) rows.push(seats.slice(i, i + SEATS_PER_ROW))
+
+  const presentCount = ordered.filter((id) => onlineSet.has(id)).length
+  const myIndex = ordered.indexOf(me)
+  const mySeat = `${ROW_LETTERS[Math.floor(myIndex / SEATS_PER_ROW)] ?? '?'}${(myIndex % SEATS_PER_ROW) + 1}`
 
   return (
     <section
       aria-label="Sınav salonu"
-      className="flex h-full flex-col rounded-2xl border border-gray-200 bg-gradient-to-b from-white to-gray-50 p-4 sm:p-5 dark:border-slate-800 dark:from-slate-900 dark:to-slate-950"
+      className="relative flex h-full min-h-[30rem] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white text-gray-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
     >
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-gray-900 dark:text-slate-100">Sınav salonu</h2>
-        <p className="flex shrink-0 items-center gap-1.5 text-xs text-gray-600 dark:text-slate-400">
-          <span className="h-2 w-2 rounded-full bg-green-500" aria-hidden />
-          <span className="font-semibold tabular-nums text-gray-900 dark:text-slate-100">
+      <div className="flex flex-wrap items-start justify-between gap-6 px-6 pt-6 sm:px-8 sm:pt-7">
+        <div>{headline}</div>
+        <div className="sm:text-right">
+          <p className="flex items-center gap-2 sm:justify-end text-xs font-medium uppercase tracking-[0.16em] text-gray-500 dark:text-slate-400">
+            <span className="relative flex h-1.5 w-1.5" aria-hidden>
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            </span>
+            Salonda
+          </p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums">
             {presentCount}
-          </span>
-          kişi salonda · {enrolledCount} kayıtlı
-        </p>
+            <span className="text-gray-300 dark:text-slate-600"> / {Math.max(enrolledCount, taken.length)}</span>
+          </p>
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-slate-400">Koltuğun {mySeat}</p>
+        </div>
       </div>
 
-      {/* the board */}
-      <div className="mx-auto mt-4 w-full max-w-md rounded-lg border-4 border-amber-900/60 bg-emerald-900 px-4 py-2.5 text-center shadow-inner dark:border-amber-950">
-        <p className="truncate font-mono text-sm text-emerald-50/90">{boardText}</p>
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-auto px-4 py-6">
+        <div>
+          <div className="mb-6 flex items-center gap-3 text-[10px] font-medium uppercase tracking-[0.25em] text-gray-400 dark:text-slate-500">
+            <span className="h-px flex-1 bg-gray-200 dark:bg-slate-700" />
+            Kürsü
+            <span className="h-px flex-1 bg-gray-200 dark:bg-slate-700" />
+          </div>
+
+          <div className="space-y-2.5 xl:space-y-3">
+            {rows.map((row, r) => {
+              const letter = ROW_LETTERS[r] ?? '?'
+              return (
+                <div key={letter} className="flex items-center gap-1 sm:gap-2 xl:gap-2.5">
+                  <span className="hidden w-4 text-center font-mono text-[10px] text-gray-400 dark:text-slate-500 sm:inline">{letter}</span>
+                  {row.map((seat, i) => (
+                    <div key={seat.kind === 'empty' ? seat.key : seat.userId} className="flex items-center">
+                      {i === SEATS_PER_SIDE && <span aria-hidden className="w-3 sm:w-6 xl:w-8" />}
+                      <SeatCell seat={seat} code={`${letter}${i + 1}`} />
+                    </div>
+                  ))}
+                  <span className="hidden w-4 text-center font-mono text-[10px] text-gray-400 dark:text-slate-500 sm:inline">{letter}</span>
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-[11px] text-gray-500 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-blue-600 dark:bg-blue-500" /> Sen
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-gray-800 dark:bg-slate-200" /> Salonda
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm ring-1 ring-inset ring-gray-300 dark:ring-slate-600" /> Bekleniyor
+            </span>
+          </div>
+        </div>
       </div>
 
-      <div className="mt-6 grid flex-1 grid-cols-4 content-start gap-x-2 gap-y-4 sm:grid-cols-6">
-        {seats.map((seat) => (
-          <Desk key={seat.kind === 'empty' ? seat.key : seat.userId} seat={seat} />
-        ))}
-      </div>
+      {notice && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-24 flex justify-center">{notice}</div>
+      )}
+
+      <div className="border-t border-gray-100 dark:border-slate-800">{footer}</div>
     </section>
   )
 }

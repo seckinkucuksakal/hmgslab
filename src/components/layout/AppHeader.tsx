@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { useProfile } from '../../hooks/useProfile'
@@ -7,6 +7,7 @@ import { NavbarClock, NavbarUserButton } from './NavbarClock'
 import { HmgsCountdown } from './HmgsCountdown'
 import { SITE_NAME } from '../../lib/brand'
 import { routes } from '../../lib/routes'
+import { useExamModeActive, useLeaveExamGuard } from '../../hooks/useExamMode'
 
 const navItems: { to: string; label: string; end?: boolean }[] = [
   { to: routes.home, label: 'Ana Sayfa', end: true },
@@ -39,6 +40,19 @@ export function AppHeader() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
+  const examActive = useExamModeActive()
+  const leaveExam = useLeaveExamGuard()
+
+  // In exam mode every header link asks before leaving the exam hall.
+  const guardLink = (to: string, after?: () => void) => (event: ReactMouseEvent) => {
+    if (!examActive) {
+      after?.()
+      return
+    }
+    event.preventDefault()
+    after?.()
+    void leaveExam(() => navigate(to))
+  }
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -51,7 +65,9 @@ export function AppHeader() {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  const handleSignOut = async () => {
+  const handleSignOut = () => leaveExam(signOutNow)
+
+  const signOutNow = async () => {
     if (signingOut) return
 
     setSigningOut(true)
@@ -66,6 +82,7 @@ export function AppHeader() {
         <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-5">
           <Link
             to={routes.home}
+            onClick={guardLink(routes.home)}
             className="group flex shrink-0 items-center gap-2.5"
           >
             <SiteLogo size={32} className="transition group-hover:opacity-90" />
@@ -80,13 +97,14 @@ export function AppHeader() {
                 key={item.to}
                 to={item.to}
                 end={item.end}
+                onClick={guardLink(item.to)}
                 className={navLinkClass}
               >
                 {item.label}
               </NavLink>
             ))}
             {isAdmin && (
-              <NavLink to={routes.yonetim} className={navLinkClass}>
+              <NavLink to={routes.yonetim} onClick={guardLink(routes.yonetim)} className={navLinkClass}>
                 Admin
               </NavLink>
             )}
@@ -132,7 +150,7 @@ export function AppHeader() {
               <div className="absolute right-0 z-50 mt-2 w-44 overflow-hidden rounded-xl border border-gray-200/80 bg-white py-1 shadow-lg ring-1 ring-black/5">
                 <Link
                   to={routes.profil}
-                  onClick={() => setMenuOpen(false)}
+                  onClick={guardLink(routes.profil, () => setMenuOpen(false))}
                   className="block px-3.5 py-2.5 text-sm text-gray-700 transition hover:bg-gray-50"
                 >
                   Profil ve Ayarlar
@@ -162,7 +180,7 @@ export function AppHeader() {
                 <NavLink
                   to={item.to}
                   end={item.end}
-                  onClick={() => setMobileNavOpen(false)}
+                  onClick={guardLink(item.to, () => setMobileNavOpen(false))}
                   className={mobileNavLinkClass}
                 >
                   {item.label}
@@ -173,7 +191,7 @@ export function AppHeader() {
               <li>
                 <NavLink
                   to={routes.yonetim}
-                  onClick={() => setMobileNavOpen(false)}
+                  onClick={guardLink(routes.yonetim, () => setMobileNavOpen(false))}
                   className={mobileNavLinkClass}
                 >
                   Admin
@@ -192,10 +210,10 @@ export function AppHeader() {
               <div className="mt-2 overflow-hidden rounded-xl border border-gray-200/80 bg-white py-1 shadow-sm">
                 <Link
                   to={routes.profil}
-                  onClick={() => {
+                  onClick={guardLink(routes.profil, () => {
                     setMenuOpen(false)
                     setMobileNavOpen(false)
-                  }}
+                  })}
                   className="block px-3.5 py-2.5 text-sm text-gray-700 hover:bg-gray-50"
                 >
                   Profil ve Ayarlar

@@ -5,10 +5,13 @@ import { EXAM_RULES } from '../../components/exam/ExamRules'
 import { ExamHall } from '../../components/exam/ExamHall'
 import { LobbyChat } from '../../components/exam/LobbyChat'
 import { useExamLobby } from '../../hooks/useExamLobby'
+import { useExamMode, useLeaveExamGuard } from '../../hooks/useExamMode'
 import { useServerCountdown } from '../../hooks/useServerClock'
 import {
   formatCountdown,
+  formatIstanbulDate,
   formatIstanbulDateTimeShort,
+  formatIstanbulTime,
 } from '../../lib/istanbul-time'
 import {
   getExamLiveStatus,
@@ -32,6 +35,9 @@ export function ExamLobbyPage() {
 
   const lobbyOpen = Boolean(status?.can_enter_lobby && status.exam_mode === 'scheduled')
   const lobby = useExamLobby(examId, lobbyOpen)
+  // Inside the hall the user is in exam mode: leaving through the header asks first.
+  useExamMode(lobbyOpen && !lobby.notEnrolled)
+  const leaveExam = useLeaveExamGuard()
   const [joinToast, setJoinToast] = useState<string | null>(null)
 
   useEffect(() => {
@@ -187,49 +193,82 @@ export function ExamLobbyPage() {
     )
   }
 
-  const startTime = status.scheduled_start_at
-    ? formatIstanbulDateTimeShort(status.scheduled_start_at)
-    : null
+  const hm = (iso?: string | null) => (iso ? formatIstanbulTime(iso).slice(0, 5) : '—')
+  const facts: { label: string; value: string }[] = [
+    { label: 'Başlangıç', value: hm(status.scheduled_start_at) },
+    { label: 'Son giriş', value: hm(status.late_entry_until) },
+    { label: 'Bitiş', value: hm(status.scheduled_end_at) },
+    { label: 'Sonuçlar', value: hm(status.results_publish_at) },
+  ]
+
+  const headline = (
+    <div>
+      <p className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500 dark:text-slate-400">
+        {starting
+          ? 'Sınav açılıyor'
+          : showCountdown
+            ? 'Başlamasına'
+            : status.can_start_exam
+              ? 'Sınav başlıyor'
+              : 'Giriş kapandı'}
+      </p>
+      <p className="mt-1 text-5xl font-semibold tabular-nums tracking-tight sm:text-6xl">
+        {showCountdown && !starting ? formatCountdown(countdownSeconds) : '00:00'}
+      </p>
+      <p className="mt-2 text-sm text-gray-500 dark:text-slate-400">
+        {status.duration_minutes} dakika
+      </p>
+    </div>
+  )
+
+  const footer = (
+    <dl className="grid grid-cols-2 sm:grid-cols-4">
+      {facts.map((fact, i) => (
+        <div
+          key={fact.label}
+          className={`px-6 py-4 sm:px-8 ${i > 0 ? 'sm:border-l' : ''} ${i % 2 === 1 ? 'border-l' : ''} border-gray-100 dark:border-slate-800`}
+        >
+          <dt className="text-[11px] uppercase tracking-[0.14em] text-gray-500 dark:text-slate-400">{fact.label}</dt>
+          <dd className="mt-1 text-lg font-semibold tabular-nums">{fact.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
 
   return (
-    <div className="flex flex-col gap-4 lg:h-[calc(100vh-8.5rem)]">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0">
+    <div className="flex flex-col gap-5 lg:h-[calc(100vh-8.5rem)]">
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="flex min-w-0 items-center gap-4">
           <Link
             to={routes.denemeler}
+            onClick={(event) => {
+              event.preventDefault()
+              void leaveExam(() => navigate(routes.denemeler))
+            }}
             className={backLink}
           >
-            ← Denemeler
+            ←
+            <span className="sr-only">Denemeler</span>
           </Link>
-          <h1 className="mt-1 truncate text-xl font-semibold text-gray-900 dark:text-slate-100">
-            {status.exam_title}
-          </h1>
-          <p className="text-sm text-gray-600 dark:text-slate-400">
-            {startTime && <>Başlangıç {startTime}</>}
-            {status.duration_minutes ? ` · ${status.duration_minutes} dk` : ''}
-          </p>
+          <div className="min-w-0">
+            <h1 className="truncate text-lg font-semibold text-gray-900 dark:text-slate-100">
+              {status.exam_title}
+            </h1>
+            <p className="text-sm text-gray-500 dark:text-slate-400">
+              {status.scheduled_start_at ? formatIstanbulDate(status.scheduled_start_at) : ''}
+            </p>
+          </div>
         </div>
-
-        <div className="flex items-center gap-4 rounded-2xl bg-gray-900 px-5 py-3 text-white shadow-lg dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
-          {starting ? (
-            <p className="text-sm font-medium">Sınav açılıyor…</p>
-          ) : showCountdown ? (
-            <>
-              <p className="text-xs leading-tight text-gray-400">
-                Sınavın
-                <br />
-                başlamasına
-              </p>
-              <p className="text-3xl font-semibold tabular-nums">
-                {formatCountdown(countdownSeconds)}
-              </p>
-            </>
-          ) : status.can_start_exam ? (
-            <p className="text-sm font-medium">Sınav başlıyor…</p>
-          ) : (
-            <p className="text-sm">Giriş süresi sona erdi.</p>
-          )}
-        </div>
+        <details className="group relative">
+          <summary className="cursor-pointer list-none rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
+            Kurallar
+          </summary>
+          <ol className="absolute right-0 z-20 mt-2 w-80 list-decimal space-y-1.5 rounded-xl border border-gray-200 bg-white py-3 pl-8 pr-4 text-sm text-gray-600 shadow-lg marker:text-gray-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+            {EXAM_RULES.map((rule) => (
+              <li key={rule}>{rule}</li>
+            ))}
+          </ol>
+        </details>
       </header>
 
       {error && (
@@ -238,42 +277,29 @@ export function ExamLobbyPage() {
         </p>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[1fr_22rem]">
-        <div className="flex min-h-0 flex-col gap-3">
-          <div className="relative min-h-0 flex-1">
-            {lobby.state ? (
-              <ExamHall
-                me={lobby.state.me}
-                participants={lobby.state.participants}
-                online={lobby.online}
-                enrolledCount={lobby.state.enrolled_count}
-                boardText={startTime ? `Sınav ${startTime.slice(-5)}'de başlıyor · Başarılar!` : 'Başarılar!'}
-              />
-            ) : (
-              <div className="flex h-full min-h-[18rem] items-center justify-center rounded-2xl border border-gray-200 bg-white text-sm text-gray-500 dark:border-slate-800 dark:bg-slate-900">
-                Salon hazırlanıyor…
-              </div>
-            )}
-            {joinToast && (
-              <p
-                role="status"
-                className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gray-900/90 px-4 py-1.5 text-sm text-white shadow-lg"
-              >
-                <span className="font-semibold">{joinToast}</span> salona girdi
-              </p>
-            )}
-          </div>
-
-          <details className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm dark:border-slate-800 dark:bg-slate-900">
-            <summary className="cursor-pointer font-medium text-gray-900 dark:text-slate-100">
-              Sınav kuralları
-            </summary>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-gray-600 dark:text-slate-400">
-              {EXAM_RULES.map((rule) => (
-                <li key={rule}>{rule}</li>
-              ))}
-            </ul>
-          </details>
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-[1fr_22rem]">
+        <div className="min-h-0">
+          {lobby.state ? (
+            <ExamHall
+              me={lobby.state.me}
+              participants={lobby.state.participants}
+              online={lobby.online}
+              enrolledCount={lobby.state.enrolled_count}
+              headline={headline}
+              footer={footer}
+              notice={
+                joinToast ? (
+                  <p role="status" className="rounded-full bg-gray-900 px-3.5 py-1.5 text-xs text-white shadow-lg dark:bg-slate-100 dark:text-slate-900">
+                    <span className="font-semibold">{joinToast}</span> salona girdi
+                  </p>
+                ) : null
+              }
+            />
+          ) : (
+            <div className="flex h-full min-h-[30rem] items-center justify-center rounded-2xl border border-gray-200 bg-white text-sm text-gray-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+              Salon yükleniyor…
+            </div>
+          )}
         </div>
 
         {lobby.state && (

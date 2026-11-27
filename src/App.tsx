@@ -2,11 +2,14 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AdminRoute } from './components/AdminRoute'
 import { AuthProvider } from './components/AuthProvider'
+import { ProfileProvider } from './components/ProfileProvider'
+import { PageLoading } from './components/PageLoading'
 import { ThemeProvider } from './hooks/useTheme'
 import { GuestRoute } from './components/GuestRoute'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { AdminLayout } from './components/layout/AdminLayout'
 import { AppLayout } from './components/layout/AppLayout'
+import { ExamModeProvider } from './hooks/useExamMode'
 import { ExamLayout } from './components/layout/ExamLayout'
 import { ServerClockProvider } from './hooks/useServerClock'
 import { CookieConsent } from './components/CookieConsent'
@@ -47,15 +50,11 @@ function App() {
     <BrowserRouter>
       <ThemeProvider>
       <AuthProvider>
+      <ProfileProvider>
         <ConfirmProvider>
+        <ExamModeProvider>
         <ServerClockProvider>
-          <Suspense
-            fallback={
-              <div className="flex min-h-screen items-center justify-center text-sm text-gray-500">
-                Yükleniyor…
-              </div>
-            }
-          >
+          <Suspense fallback={<PageLoading fullScreen />}>
           <Routes>
           <Route path="/" element={<LandingPage />} />
 
@@ -158,7 +157,9 @@ function App() {
           </Suspense>
         <CookieConsent />
         </ServerClockProvider>
+        </ExamModeProvider>
         </ConfirmProvider>
+      </ProfileProvider>
       </AuthProvider>
       </ThemeProvider>
     </BrowserRouter>

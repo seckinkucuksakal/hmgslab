@@ -9,17 +9,13 @@ const focusRing =
 
 export const primaryButton = [
   'inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition',
-  'hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50',
-  'dark:bg-blue-500 dark:hover:bg-blue-400',
+  'hover:bg-blue-700 disabled:cursor-not-allowed disabled:hover:bg-blue-600',
+  'dark:bg-blue-500 dark:hover:bg-blue-400 dark:disabled:hover:bg-blue-500',
   focusRing,
 ].join(' ')
 
-export const secondaryButton = [
-  'inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-800 shadow-sm transition',
-  'hover:border-gray-400 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50',
-  'dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800',
-  focusRing,
-].join(' ')
+/** Same blue as the primary button: every action on the site shares one colour. */
+export const secondaryButton = primaryButton
 
 /** "← Denemeler" style navigation: a small pill instead of thin grey text. */
 export const backLink = [

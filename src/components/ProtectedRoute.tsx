@@ -2,6 +2,7 @@ import { Navigate, useLocation } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { useAuth } from '../hooks/useAuth'
 import { routes } from '../lib/routes'
+import { PageLoading } from './PageLoading'
 
 type ProtectedRouteProps = {
   children: ReactNode
@@ -12,11 +13,7 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
   const location = useLocation()
 
   if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center text-gray-500">
-        Yükleniyor…
-      </div>
-    )
+    return <PageLoading fullScreen />
   }
 
   if (!session) {

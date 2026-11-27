@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatTry } from '../lib/credits'
 import { formatIstanbulDateTimeShort } from '../lib/istanbul-time'
+import { primaryButton } from '../lib/ui'
 
 /**
  * Payment provider goes here: when PAYMENTS_ENABLED, "Ödemeye geç" should call
@@ -45,74 +46,69 @@ export function ExamCheckoutDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-gray-900/50 px-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-gray-900/40 px-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="exam-checkout-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900 dark:ring-1 dark:ring-slate-800"
+        className="w-full max-w-md overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="bg-gradient-to-br from-blue-600 to-indigo-600 px-6 py-5 text-white">
-          <p className="text-sm font-medium text-blue-100">Denemeye katıl</p>
-          <h2 id="exam-checkout-title" className="mt-1 text-lg font-semibold">
+        <div className="px-6 pb-5 pt-6">
+          <h2
+            id="exam-checkout-title"
+            className="text-lg font-semibold text-gray-900 dark:text-slate-100"
+          >
             {title}
           </h2>
-          <p className="mt-1 text-sm text-blue-100">
+          <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">
             {scheduledStartAt ? `${formatIstanbulDateTimeShort(scheduledStartAt)} · ` : ''}
             {questionCount} soru · {durationMinutes} dk
           </p>
-        </div>
 
-        <div className="px-6 py-5">
-          <dl className="space-y-2 text-sm">
-            <div className="flex justify-between gap-4 text-gray-600 dark:text-slate-400">
-              <dt>Deneme ücreti</dt>
-              <dd>{formatTry(priceKurus)}</dd>
-            </div>
-            <div className="flex justify-between gap-4 border-t border-gray-100 pt-3 text-base font-semibold text-gray-900 dark:border-slate-800 dark:text-slate-100">
-              <dt>Toplam</dt>
-              <dd className="tabular-nums">{formatTry(priceKurus)}</dd>
-            </div>
-          </dl>
+          <div className="mt-5 flex items-baseline justify-between border-t border-gray-100 pt-4 dark:border-slate-800">
+            <span className="text-sm text-gray-600 dark:text-slate-400">Ücret</span>
+            <span className="text-xl font-semibold tabular-nums text-gray-900 dark:text-slate-100">
+              {formatTry(priceKurus)}
+            </span>
+          </div>
 
-          <p className="mt-4 text-xs text-gray-500 dark:text-slate-400">
-            Ödemen onaylanınca bu denemeye otomatik olarak kaydolursun.
-            {scheduledStartAt
-              ? ' Canlı sınava katılmazsan ücretin bir sonraki denemen için hesabında kalır.'
-              : ' Bu denemeyi dilediğin kadar tekrar çözebilirsin.'}
-          </p>
+          {scheduledStartAt && (
+            <p className="mt-3 text-xs text-gray-500 dark:text-slate-400">
+              Sınav başladıktan sonra 10 dakika içinde girmezsen hakkın yanar.
+            </p>
+          )}
 
           {notice && (
             <p
               role="status"
-              className="mt-4 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800 dark:bg-blue-950/40 dark:text-blue-200"
+              className="mt-4 rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-700 dark:bg-slate-800 dark:text-slate-200"
             >
-              Online ödeme çok yakında aktif olacak.
+              Online ödeme henüz açık değil.
             </p>
           )}
+        </div>
 
-          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              Vazgeç
-            </button>
-            <button
-              ref={payRef}
-              type="button"
-              onClick={() => {
-                if (!PAYMENTS_ENABLED) setNotice(true)
-              }}
-              className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:bg-blue-500 dark:hover:bg-blue-400"
-            >
-              Ödemeye geç · {formatTry(priceKurus)}
-            </button>
-          </div>
+        <div className="flex flex-col-reverse gap-2 border-t border-gray-100 bg-gray-50 px-6 py-4 sm:flex-row sm:justify-end dark:border-slate-800 dark:bg-slate-950/40">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            Vazgeç
+          </button>
+          <button
+            ref={payRef}
+            type="button"
+            onClick={() => {
+              if (!PAYMENTS_ENABLED) setNotice(true)
+            }}
+            className={primaryButton}
+          >
+            Ödemeye geç
+          </button>
         </div>
       </div>
     </div>

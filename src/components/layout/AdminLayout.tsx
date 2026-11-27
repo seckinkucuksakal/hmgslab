@@ -1,3 +1,5 @@
+import { Suspense } from 'react'
+import { PageLoading } from '../PageLoading'
 import { backLink } from '../../lib/ui'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { ThemeToggle } from '../ThemeToggle'
@@ -60,7 +62,9 @@ export function AdminLayout() {
         </nav>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-8">
-        <Outlet />
+        <Suspense fallback={<PageLoading />}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   )

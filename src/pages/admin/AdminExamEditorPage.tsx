@@ -543,7 +543,7 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
           type="button"
           disabled={saving}
           onClick={saveExam}
-          className="shrink-0 rounded-md bg-blue-600 dark:bg-blue-500 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 dark:hover:bg-blue-400 disabled:opacity-50"
+          className="shrink-0 rounded-md bg-blue-600 dark:bg-blue-500 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 dark:hover:bg-blue-400"
         >
           {saving ? 'Kaydediliyor…' : 'Kaydet'}
         </button>
@@ -996,7 +996,7 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
                     type="button"
                     disabled={index === 0}
                     onClick={() => moveQuestion(index, -1)}
-                    className="rounded border border-gray-300 px-2 py-1 text-xs text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+                    className="rounded px-2 py-1 text-xs border border-blue-600 bg-blue-600 font-semibold text-white shadow-sm transition hover:border-blue-700 hover:bg-blue-700 disabled:cursor-not-allowed dark:border-blue-500 dark:bg-blue-500 dark:hover:border-blue-400 dark:hover:bg-blue-400"
                     aria-label="Yukarı taşı"
                   >
                     ↑
@@ -1005,7 +1005,7 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
                     type="button"
                     disabled={index === selectedQuestions.length - 1}
                     onClick={() => moveQuestion(index, 1)}
-                    className="rounded border border-gray-300 px-2 py-1 text-xs text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+                    className="rounded px-2 py-1 text-xs border border-blue-600 bg-blue-600 font-semibold text-white shadow-sm transition hover:border-blue-700 hover:bg-blue-700 disabled:cursor-not-allowed dark:border-blue-500 dark:bg-blue-500 dark:hover:border-blue-400 dark:hover:bg-blue-400"
                     aria-label="Aşağı taşı"
                   >
                     ↓
@@ -1013,7 +1013,7 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
                   <button
                     type="button"
                     onClick={() => removeQuestion(question.id)}
-                    className="rounded border border-gray-300 px-2 py-1 text-xs text-gray-600 hover:bg-gray-50"
+                    className="rounded px-2 py-1 text-xs border border-blue-600 bg-blue-600 font-semibold text-white shadow-sm transition hover:border-blue-700 hover:bg-blue-700 disabled:cursor-not-allowed dark:border-blue-500 dark:bg-blue-500 dark:hover:border-blue-400 dark:hover:bg-blue-400"
                   >
                     Kaldır
                   </button>
@@ -1124,7 +1124,7 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
           type="button"
           disabled={saving}
           onClick={saveExam}
-          className="rounded-md bg-blue-600 dark:bg-blue-500 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 dark:hover:bg-blue-400 disabled:opacity-50"
+          className="rounded-md bg-blue-600 dark:bg-blue-500 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 dark:hover:bg-blue-400"
         >
           {saving ? 'Kaydediliyor…' : 'Kaydet'}
         </button>

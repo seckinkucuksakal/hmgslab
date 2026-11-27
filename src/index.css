@@ -15,6 +15,35 @@ body {
     color-scheme: dark;
   }
 
+  /*
+   * Gece modu paleti: lacivert-gri (slate) yerine sıcak grafit / mürekkep tonları.
+   * Tüm dark:*-slate-* ve @apply slate kullanımları bu değişkenleri okur,
+   * böylece tek yerden yönetilir.
+   */
+  .dark {
+    --color-slate-50: #f7f6f3;
+    --color-slate-100: #ecebe6;
+    --color-slate-200: #d9d7cf;
+    --color-slate-300: #bcb9ae;
+    --color-slate-400: #9a978c;
+    --color-slate-500: #75726a;
+    --color-slate-600: #55534d;
+    --color-slate-700: #3a3935;
+    --color-slate-800: #2a2926;
+    --color-slate-900: #1c1b19;
+    --color-slate-950: #131312;
+
+    /* Vurgu: daha yumuşak, hafif mor eğilimli mavi */
+    --color-blue-200: #c9d6ff;
+    --color-blue-300: #a6bcff;
+    --color-blue-400: #839fff;
+    --color-blue-500: #5b7ff0;
+    --color-blue-600: #4a6bdc;
+    --color-blue-700: #3d5abd;
+    --color-blue-900: #26325e;
+    --color-blue-950: #1a2040;
+  }
+
   .dark body {
     @apply bg-slate-950 text-slate-100;
   }
@@ -232,5 +261,11 @@ body {
 
   .dark .backdrop-blur-xl {
     @apply backdrop-brightness-75;
+  }
+}
+
+@keyframes page-loading-in {
+  to {
+    opacity: 1;
   }
 }

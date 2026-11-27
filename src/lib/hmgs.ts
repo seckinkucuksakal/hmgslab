@@ -38,3 +38,6 @@ export function hmgsUrgency(days: number): HmgsUrgency {
   if (days > 30) return 'orange'
   return 'red'
 }
+
+/** HMGS passing score (out of 100). Wrong answers do not cancel correct ones. */
+export const HMGS_PASSING_SCORE = 70

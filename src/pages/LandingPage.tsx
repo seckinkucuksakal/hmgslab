@@ -28,8 +28,9 @@ export function LandingPage() {
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-gray-500 dark:text-slate-400">
             HMGS hazırlık platformu
           </p>
-          <h1 className="mx-auto mt-4 max-w-3xl text-4xl font-semibold tracking-tight text-gray-900 sm:text-5xl dark:text-slate-100">
-            Gerçek sınav ritminde deneme, analiz ve sonuç
+          <h1 className="mx-auto mt-4 max-w-4xl text-4xl font-semibold tracking-tight text-gray-900 sm:text-5xl dark:text-slate-100">
+            <span className="block">Gerçek Sınav Ritminde</span>
+            <span className="mt-1 block sm:mt-2">Deneme, Analiz ve Sonuç</span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-gray-600 sm:text-lg dark:text-slate-400">
             {SITE_NAME} ile planlı canlı denemelere katılın, performansınızı ders
@@ -45,7 +46,7 @@ export function LandingPage() {
             </Link>
             <Link
               to={routes.giris}
-              className="rounded-md border border-gray-300 bg-white px-6 py-3 text-sm font-medium text-gray-800 hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="rounded-md px-6 py-3 text-sm border border-blue-600 bg-blue-600 font-semibold text-white shadow-sm transition hover:border-blue-700 hover:bg-blue-700 disabled:cursor-not-allowed dark:border-blue-500 dark:bg-blue-500 dark:hover:border-blue-400 dark:hover:bg-blue-400"
             >
               Giriş yap
             </Link>
@@ -143,7 +144,7 @@ export function LandingPage() {
                 ) : (
                   <span
                     aria-disabled="true"
-                    className="mt-8 block cursor-not-allowed rounded-md border border-gray-200 px-4 py-2.5 text-center text-sm font-medium text-gray-500 dark:border-slate-800 dark:text-slate-500"
+                    className="mt-8 block cursor-not-allowed rounded-md px-4 py-2.5 text-center text-sm border border-blue-600 bg-blue-600 font-semibold text-white shadow-sm transition hover:border-blue-700 hover:bg-blue-700 disabled:cursor-not-allowed dark:border-blue-500 dark:bg-blue-500 dark:hover:border-blue-400 dark:hover:bg-blue-400 opacity-100"
                   >
                     {plan.ctaLabel}
                   </span>

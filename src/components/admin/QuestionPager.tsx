@@ -28,7 +28,7 @@ export function QuestionPager({ state }: { state: QuestionSearchState }) {
           type="button"
           disabled={state.page === 0 || state.loading}
           onClick={() => state.setPage(state.page - 1)}
-          className="rounded-md border border-gray-300 px-3 py-1 hover:bg-gray-50 disabled:opacity-40"
+          className="rounded-md px-3 py-1 border border-blue-600 bg-blue-600 font-semibold text-white shadow-sm transition hover:border-blue-700 hover:bg-blue-700 disabled:cursor-not-allowed dark:border-blue-500 dark:bg-blue-500 dark:hover:border-blue-400 dark:hover:bg-blue-400"
         >
           Önceki
         </button>
@@ -36,7 +36,7 @@ export function QuestionPager({ state }: { state: QuestionSearchState }) {
           type="button"
           disabled={state.page >= state.pageCount - 1 || state.loading}
           onClick={() => state.setPage(state.page + 1)}
-          className="rounded-md border border-gray-300 px-3 py-1 hover:bg-gray-50 disabled:opacity-40"
+          className="rounded-md px-3 py-1 border border-blue-600 bg-blue-600 font-semibold text-white shadow-sm transition hover:border-blue-700 hover:bg-blue-700 disabled:cursor-not-allowed dark:border-blue-500 dark:bg-blue-500 dark:hover:border-blue-400 dark:hover:bg-blue-400"
         >
           Sonraki
         </button>
