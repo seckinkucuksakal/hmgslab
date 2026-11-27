@@ -91,7 +91,7 @@ export function AppHeader() {
             </span>
           </Link>
 
-          <nav className="hidden min-w-0 items-center gap-0.5 overflow-x-auto rounded-full border border-gray-200/60 bg-gray-100/80 p-1 md:flex">
+          <nav className="hidden shrink-0 items-center gap-0.5 rounded-full border border-gray-200/60 bg-gray-100/80 p-1 md:flex">
             {navItems.map((item) => (
               <NavLink
                 key={item.to}
@@ -141,13 +141,17 @@ export function AppHeader() {
 
           <div className="relative hidden md:block" ref={menuRef}>
             <NavbarUserButton
+              compact
               displayName={displayName}
               menuOpen={menuOpen}
               onClick={() => setMenuOpen((open) => !open)}
             />
 
             {menuOpen && (
-              <div className="absolute right-0 z-50 mt-2 w-44 overflow-hidden rounded-xl border border-gray-200/80 bg-white py-1 shadow-lg ring-1 ring-black/5">
+              <div className="absolute right-0 z-50 mt-2 w-52 overflow-hidden rounded-xl border border-gray-200/80 bg-white py-1 shadow-lg ring-1 ring-black/5">
+                <p className="truncate border-b border-gray-100 px-3.5 py-2.5 text-sm font-medium text-gray-900">
+                  {displayName}
+                </p>
                 <Link
                   to={routes.profil}
                   onClick={guardLink(routes.profil, () => setMenuOpen(false))}
