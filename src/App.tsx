@@ -9,7 +9,7 @@ import { GuestRoute } from './components/GuestRoute'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { AdminLayout } from './components/layout/AdminLayout'
 import { AppLayout } from './components/layout/AppLayout'
-import { ExamModeProvider } from './hooks/useExamMode'
+import { ExamModeProvider } from './components/ExamModeProvider'
 import { ExamLayout } from './components/layout/ExamLayout'
 import { ServerClockProvider } from './hooks/useServerClock'
 import { CookieConsent } from './components/CookieConsent'
@@ -25,6 +25,7 @@ const AdminCatalogPage = lazy(() => import('./pages/admin/AdminCatalogPage').the
 const AdminEditExamPage = lazy(() => import('./pages/admin/AdminEditExamPage').then((m) => ({ default: m.AdminEditExamPage })))
 const AdminEditQuestionPage = lazy(() => import('./pages/admin/AdminEditQuestionPage').then((m) => ({ default: m.AdminEditQuestionPage })))
 const AdminExamsPage = lazy(() => import('./pages/admin/AdminExamsPage').then((m) => ({ default: m.AdminExamsPage })))
+const AdminPaymentsPage = lazy(() => import('./pages/admin/AdminPaymentsPage').then((m) => ({ default: m.AdminPaymentsPage })))
 const AdminNewExamPage = lazy(() => import('./pages/admin/AdminNewExamPage').then((m) => ({ default: m.AdminNewExamPage })))
 const AdminNewQuestionPage = lazy(() => import('./pages/admin/AdminNewQuestionPage').then((m) => ({ default: m.AdminNewQuestionPage })))
 const AdminQuestionsPage = lazy(() => import('./pages/admin/AdminQuestionsPage').then((m) => ({ default: m.AdminQuestionsPage })))
@@ -44,6 +45,9 @@ const CerezPolitikasiPage = lazy(() => import('./pages/legal/LegalPages').then((
 const GizlilikPage = lazy(() => import('./pages/legal/LegalPages').then((m) => ({ default: m.GizlilikPage })))
 const KullanimKosullariPage = lazy(() => import('./pages/legal/LegalPages').then((m) => ({ default: m.KullanimKosullariPage })))
 const KvkkPage = lazy(() => import('./pages/legal/LegalPages').then((m) => ({ default: m.KvkkPage })))
+const MesafeliSatisPage = lazy(() => import('./pages/legal/LegalPages').then((m) => ({ default: m.MesafeliSatisPage })))
+const OnBilgilendirmePage = lazy(() => import('./pages/legal/LegalPages').then((m) => ({ default: m.OnBilgilendirmePage })))
+const IptalIadePage = lazy(() => import('./pages/legal/LegalPages').then((m) => ({ default: m.IptalIadePage })))
 
 function App() {
   return (
@@ -117,6 +121,7 @@ function App() {
             />
             <Route path="dersler" element={<AdminCatalogPage />} />
             <Route path="denemeler" element={<AdminExamsPage />} />
+            <Route path="odemeler" element={<AdminPaymentsPage />} />
             <Route path="denemeler/yeni" element={<AdminNewExamPage />} />
             <Route path="denemeler/:examId" element={<AdminEditExamPage />} />
           </Route>
@@ -151,6 +156,9 @@ function App() {
           <Route path="/gizlilik" element={<GizlilikPage />} />
           <Route path="/cerez-politikasi" element={<CerezPolitikasiPage />} />
           <Route path="/kullanim-kosullari" element={<KullanimKosullariPage />} />
+          <Route path={routes.mesafeliSatis} element={<MesafeliSatisPage />} />
+          <Route path={routes.onBilgilendirme} element={<OnBilgilendirmePage />} />
+          <Route path={routes.iptalIade} element={<IptalIadePage />} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

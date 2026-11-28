@@ -2,7 +2,16 @@
 export default async function run({ db, q, chk, opts, std, topic }) {
 const mk=async(txt,c='A')=> (await q('adm',`select admin_create_question('${std}','${topic}','${txt}','expl',  'easy',true,${opts(c)}) id`)).rows[0].id
 const Q1=await mk('Soru 1'), Q2=await mk('Soru 2','B'), Q3=await mk('Soru 3')
-const legacyQ='c1000000-0000-4000-8000-000000000001' // Anayasa Hukuku seed question (legacy subject)
+// A question under a non-standard (legacy) subject. Anayasa Hukuku is standard
+// now, so the fixture builds its own legacy subject.
+const legacyQ='c9000000-0000-4000-8000-000000000001'
+await db.exec(`insert into subjects (id,name,slug,sort_order,is_standard) values ('c9000000-0000-4000-8000-0000000000aa','Eski Ders','eski-ders',200,false);
+insert into topics (id,subject_id,name,slug) values ('c9000000-0000-4000-8000-0000000000bb','c9000000-0000-4000-8000-0000000000aa','Eski Konu','eski-konu');
+alter table questions disable trigger questions_check_subject_scope;
+insert into questions (id,subject_id,topic_id,question_text,difficulty) values ('${legacyQ}','c9000000-0000-4000-8000-0000000000aa','c9000000-0000-4000-8000-0000000000bb','Eski soru','easy');
+alter table questions enable trigger questions_check_subject_scope;
+insert into question_options (question_id,option_key,option_text,is_correct,sort_order) values
+  ('${legacyQ}','A','a',true,1),('${legacyQ}','B','b',false,2),('${legacyQ}','C','c',false,3),('${legacyQ}','D','d',false,4),('${legacyQ}','E','e',false,5);`)
 const ex=(o={})=>JSON.stringify({title:'Deneme',duration_minutes:60,exam_mode:'practice',is_active:false,...o})
 const save=(who,id,o,ids)=>q(who,`select admin_save_exam(${id?`'${id}'`:'null'}, '${ex(o)}'::jsonb, array[${ids.map(i=>`'${i}'`).join(',')}]::uuid[]) id`)
 
@@ -17,7 +26,7 @@ r=await save('adm',E1,{},[Q1,Q1]); chk('duplicate question rejected',!r.ok,r.err
 // publish validations
 const E0=(await save('adm',null,{},[])).rows[0].id
 r=await save('adm',E0,{is_active:true},[]); chk('publish w/o questions blocked w/ message',!r.ok&&r.err.includes('Yayımlanamaz: Denemede en az bir soru olmalı'),r.err)
-r=await save('adm',E0,{is_active:true},[legacyQ]); chk('publish with out-of-scope question blocked',!r.ok&&r.err.includes('Yayımlanamaz:') && r.err.includes('standart 19 ders'),r.err)
+r=await save('adm',E0,{is_active:true},[legacyQ]); chk('publish with out-of-scope question blocked',!r.ok&&r.err.includes('Yayımlanamaz:') && r.err.includes('standart dersler'),r.err)
 await db.exec(`update questions set is_active=false where id='${Q3}'`)
 r=await save('adm',E0,{is_active:true},[Q3]); chk('publish with inactive question blocked',!r.ok&&r.err.includes('Yayımlanamaz:') && r.err.includes('1 soru pasif durumda'),r.err)
 await db.exec(`update questions set is_active=true where id='${Q3}'`)

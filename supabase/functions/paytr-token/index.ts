@@ -37,9 +37,15 @@ Deno.serve(async (req) => {
     const authHeader = req.headers.get('Authorization')
     if (!authHeader) return json({ error: 'Oturum gerekli' }, 401, origin)
 
-    const { exam_id: examId } = await req.json().catch(() => ({}))
+    const body = await req.json().catch(() => ({}))
+    const examId = body?.exam_id
+    const termsVersion = body?.terms_version
     if (typeof examId !== 'string' || !/^[0-9a-f-]{36}$/i.test(examId)) {
       return json({ error: 'Geçersiz deneme' }, 400, origin)
+    }
+    // Distance-selling consent is required before any payment starts.
+    if (body?.accepted_terms !== true || typeof termsVersion !== 'string' || !termsVersion.trim()) {
+      return json({ error: 'Devam etmek için sözleşmeleri onaylamalısın.' }, 400, origin)
     }
 
     const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
@@ -52,6 +58,12 @@ Deno.serve(async (req) => {
     // Enrollment rules (already enrolled, registration closed, ...) run here.
     const { data: order, error: orderError } = await supabase.rpc('create_exam_order', { p_exam_id: examId })
     if (orderError || !order) return json({ error: orderError?.message ?? 'Sipariş oluşturulamadı' }, 400, origin)
+
+    const { error: consentError } = await supabase.rpc('accept_order_terms', {
+      p_order_id: order.id,
+      p_version: termsVersion,
+    })
+    if (consentError) return json({ error: 'Onay kaydedilemedi. Lütfen tekrar deneyin.' }, 400, origin)
 
     const { data: exam } = await supabase.from('exams').select('title').eq('id', examId).maybeSingle()
     const { data: profile } = await supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle()

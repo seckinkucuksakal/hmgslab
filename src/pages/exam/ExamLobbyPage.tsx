@@ -1,7 +1,7 @@
 import { backLink } from '../../lib/ui'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { EXAM_RULES } from '../../components/exam/ExamRules'
+import { EXAM_RULES } from '../../lib/exam-rules'
 import { ExamHall } from '../../components/exam/ExamHall'
 import { LobbyChat } from '../../components/exam/LobbyChat'
 import { useExamLobby } from '../../hooks/useExamLobby'

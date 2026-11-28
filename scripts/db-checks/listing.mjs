@@ -1,5 +1,5 @@
 // Phase 4: keyset pagination, batched exam list, search semantics
-export default async function run({ db, U, as, q, chk, opts, std, topic }) {
+export default async function run({ db, U, q, chk, opts, std, topic }) {
 const Q=(await q('adm',`select admin_create_question('${std}','${topic}','Q','e','easy',true,${opts('A')}) id`)).rows[0].id
 const mkExam=async(title,o={})=>(await q('adm',`select admin_save_exam(null,'${JSON.stringify({title,duration_minutes:60,is_active:true,...o})}'::jsonb,array['${Q}']::uuid[]) id`)).rows[0].id
 const P1=await mkExam('P1'), P2=await mkExam('P2')

@@ -6,12 +6,19 @@ export const paytrIframeUrl = (token: string) => `https://www.paytr.com/odeme/gu
 export type PaytrStart = { token: string; order_id: string }
 
 /**
- * Opens (or reuses) the order for this exam and gets a PayTR iFrame token
- * from the paytr-token Edge Function. Card data never reaches our servers.
+ * Version of the Ön Bilgilendirme Formu + Mesafeli Satış Sözleşmesi the buyer
+ * accepts. Stored on the order; bump it whenever those texts change.
+ */
+export const TERMS_VERSION = '2026-11-28'
+
+/**
+ * Opens (or reuses) the order for this exam, records the buyer's consent and
+ * gets a PayTR iFrame token from the paytr-token Edge Function. Call it only
+ * after the buyer ticked the consent boxes. Card data never reaches our servers.
  */
 export async function startPaytrPayment(examId: string): Promise<PaytrStart> {
   const { data, error } = await supabase.functions.invoke<PaytrStart & { error?: string }>('paytr-token', {
-    body: { exam_id: examId },
+    body: { exam_id: examId, accepted_terms: true, terms_version: TERMS_VERSION },
   })
   if (error) {
     // The function answers with { error } for rule violations (already enrolled, closed, ...).

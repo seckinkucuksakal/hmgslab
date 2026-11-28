@@ -8,9 +8,14 @@ import {
   startPaytrPayment,
   type PaytrResultMessage,
 } from '../lib/payments'
-import { primaryButton } from '../lib/ui'
+import { routes } from '../lib/routes'
+import { primaryButton, textLink } from '../lib/ui'
+import { PaymentResultView } from './PaymentResultView'
 
 const POLL_MS = 3000
+const VERIFY_POLL_MS = 1500
+/** The "verifying" spinner shows at least this long, so it never just flickers. */
+const MIN_VERIFY_MS = 1400
 
 type ExamCheckoutDialogProps = {
   examId: string
@@ -28,7 +33,8 @@ type Step =
   | { kind: 'summary' }
   | { kind: 'starting' }
   | { kind: 'paying'; token: string; orderId: string }
-  | { kind: 'paid' }
+  | { kind: 'verifying'; orderId: string }
+  | { kind: 'paid'; orderId: string }
   | { kind: 'failed'; orderId: string | null; message: string }
 
 /**
@@ -47,8 +53,13 @@ export function ExamCheckoutDialog({
   onPaid,
 }: ExamCheckoutDialogProps) {
   const [step, setStep] = useState<Step>({ kind: 'summary' })
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
+  const [acceptedImmediate, setAcceptedImmediate] = useState(false)
+  const consented = acceptedTerms && acceptedImmediate
   const payRef = useRef<HTMLButtonElement>(null)
-  const orderId = step.kind === 'paying' ? step.orderId : null
+  const orderId = step.kind === 'paying' || step.kind === 'verifying' ? step.orderId : null
+  const verifyingSinceRef = useRef(0)
+  const finishingRef = useRef(false)
 
   useEffect(() => {
     const previouslyFocused = document.activeElement as HTMLElement | null
@@ -78,25 +89,45 @@ export function ExamCheckoutDialog({
     }
   }
 
+  const startVerifying = useCallback((id: string) => {
+    setStep((current) => {
+      if (current.kind !== 'paying') return current
+      verifyingSinceRef.current = Date.now()
+      return { kind: 'verifying', orderId: id }
+    })
+  }, [])
+
   const checkStatus = useCallback(async () => {
-    if (!orderId) return
+    if (!orderId || finishingRef.current) return
     const status = await getOrderStatus(orderId).catch(() => null)
     if (status === 'paid') {
-      setStep({ kind: 'paid' })
-      notifyCreditsChanged()
-      onPaid?.()
+      // Always pass through "verifying", then turn into the success tick.
+      finishingRef.current = true
+      startVerifying(orderId)
+      const wait = Math.max(0, MIN_VERIFY_MS - (Date.now() - verifyingSinceRef.current))
+      window.setTimeout(() => {
+        setStep({ kind: 'paid', orderId })
+        notifyCreditsChanged()
+        onPaid?.()
+      }, wait)
     } else if (status === 'failed') {
       setStep({ kind: 'failed', orderId, message: 'Ödeme tamamlanamadı. Kartından para çekilmedi.' })
     }
-  }, [orderId, onPaid])
+  }, [orderId, onPaid, startVerifying])
 
   // While the card form is open, watch the order; the result page inside the
   // iFrame also pings us so we check right away instead of at the next tick.
   useEffect(() => {
     if (!orderId) return
-    const timer = window.setInterval(() => void checkStatus(), POLL_MS)
+    const timer = window.setInterval(
+      () => void checkStatus(),
+      step.kind === 'verifying' ? VERIFY_POLL_MS : POLL_MS,
+    )
     const onMessage = (event: MessageEvent<PaytrResultMessage>) => {
       if (event.origin !== window.location.origin || event.data?.type !== 'paytr-result') return
+      // PayTR finished on its side: hide the card form and show "verifying"
+      // while we wait for the server-to-server confirmation.
+      if (event.data.ok) startVerifying(orderId)
       void checkStatus()
     }
     window.addEventListener('message', onMessage)
@@ -104,9 +135,22 @@ export function ExamCheckoutDialog({
       window.clearInterval(timer)
       window.removeEventListener('message', onMessage)
     }
-  }, [orderId, checkStatus])
+  }, [orderId, checkStatus, startVerifying, step.kind])
 
   const paying = step.kind === 'paying'
+  const busy = paying || step.kind === 'verifying'
+
+  if (step.kind === 'verifying' || step.kind === 'paid') {
+    return (
+      <PaymentResultView
+        kind={step.kind}
+        title={title}
+        priceKurus={priceKurus}
+        orderId={step.orderId}
+        onClose={onClose}
+      />
+    )
+  }
 
   return (
     <div
@@ -114,7 +158,7 @@ export function ExamCheckoutDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="exam-checkout-title"
-      onClick={paying ? undefined : onClose}
+      onClick={busy ? undefined : onClose}
     >
       <div
         className={`flex max-h-[92vh] w-full flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 ${
@@ -149,17 +193,50 @@ export function ExamCheckoutDialog({
                 </span>
               </div>
 
-              {scheduledStartAt && step.kind !== 'paid' && (
+              {scheduledStartAt && (
                 <p className="mt-3 text-xs text-gray-500 dark:text-slate-400">
                   Sınav başladıktan sonra 10 dakika içinde girmezsen hakkın yanar.
                 </p>
               )}
 
-              {step.kind === 'paid' && (
-                <p role="status" className="mt-4 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                  Ödeme alındı, bu denemeye kaydın tamamlandı.
-                </p>
-              )}
+                <fieldset className="mt-4 space-y-2.5 text-sm text-gray-700 dark:text-slate-300">
+                  <legend className="sr-only">Sözleşme onayları</legend>
+                  <label className="flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={acceptedTerms}
+                      onChange={(event) => setAcceptedTerms(event.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600"
+                    />
+                    <span>
+                      <a href={routes.onBilgilendirme} target="_blank" rel="noopener noreferrer" className={textLink}>
+                        Ön Bilgilendirme Formu
+                      </a>
+                      {' ve '}
+                      <a href={routes.mesafeliSatis} target="_blank" rel="noopener noreferrer" className={textLink}>
+                        Mesafeli Satış Sözleşmesi
+                      </a>
+                      'ni okudum, onaylıyorum.
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={acceptedImmediate}
+                      onChange={(event) => setAcceptedImmediate(event.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600"
+                    />
+                    <span>
+                      Hizmetin ödeme onayıyla hemen başlamasını kabul ediyorum; bu nedenle cayma hakkımın
+                      bulunmadığını biliyorum (
+                      <a href={routes.iptalIade} target="_blank" rel="noopener noreferrer" className={textLink}>
+                        İptal ve İade Koşulları
+                      </a>
+                      ).
+                    </span>
+                  </label>
+                </fieldset>
+
               {step.kind === 'failed' && (
                 <p role="alert" className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
                   {step.message}
@@ -184,12 +261,6 @@ export function ExamCheckoutDialog({
         )}
 
         <div className="flex flex-col-reverse gap-2 border-t border-gray-100 bg-gray-50 px-6 py-4 sm:flex-row sm:justify-end dark:border-slate-800 dark:bg-slate-950/40">
-          {step.kind === 'paid' ? (
-            <button ref={payRef} type="button" onClick={onClose} className={primaryButton}>
-              Tamam
-            </button>
-          ) : (
-            <>
               <button
                 type="button"
                 onClick={onClose}
@@ -201,7 +272,7 @@ export function ExamCheckoutDialog({
                 <button
                   ref={payRef}
                   type="button"
-                  disabled={step.kind === 'starting'}
+                  disabled={step.kind === 'starting' || !consented}
                   onClick={() => void begin(step.kind === 'failed' ? step.orderId : null)}
                   className={primaryButton}
                 >
@@ -212,8 +283,6 @@ export function ExamCheckoutDialog({
                       : 'Ödemeye geç'}
                 </button>
               )}
-            </>
-          )}
         </div>
       </div>
     </div>

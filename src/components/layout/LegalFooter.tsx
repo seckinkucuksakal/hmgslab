@@ -1,10 +1,14 @@
 import { Link } from 'react-router-dom'
+import { routes } from '../../lib/routes'
 
 const legalLinks = [
-  { to: '/kvkk', label: 'KVKK' },
-  { to: '/gizlilik', label: 'Gizlilik Politikası' },
-  { to: '/cerez-politikasi', label: 'Çerez Politikası' },
-  { to: '/kullanim-kosullari', label: 'Kullanım Koşulları' },
+  { to: routes.kvkk, label: 'KVKK' },
+  { to: routes.gizlilik, label: 'Gizlilik Politikası' },
+  { to: routes.cerezPolitikasi, label: 'Çerez Politikası' },
+  { to: routes.kullanimKosullari, label: 'Kullanım Koşulları' },
+  { to: routes.mesafeliSatis, label: 'Mesafeli Satış Sözleşmesi' },
+  { to: routes.onBilgilendirme, label: 'Ön Bilgilendirme Formu' },
+  { to: routes.iptalIade, label: 'İptal ve İade Koşulları' },
 ] as const
 
 export function LegalFooter() {

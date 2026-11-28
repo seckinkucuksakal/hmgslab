@@ -2,11 +2,13 @@ import { supabase } from './supabase'
 import type { Subject } from '../types/question-bank'
 
 /**
- * The fixed 19-subject scope (PROJECT_PLAN.md). The database is the source of
- * truth for ids; this list only documents the expected names and order and is
- * used to verify the catalogue the API returns.
+ * The fixed 20-subject scope, in the official order (HMGS ve İdari Yargı Ön
+ * Sınavı Yönetmeliği, madde 9). The database is the source of truth for ids;
+ * this list only documents the expected names and order and is used to verify
+ * the catalogue the API returns.
  */
 export const STANDARD_SUBJECT_NAMES = [
+  'Anayasa Hukuku',
   'Anayasa Yargısı',
   'İdare Hukuku',
   'İdari Yargılama Usulü',
@@ -73,7 +75,7 @@ export async function fetchSubjects(): Promise<Subject[]> {
   return orderSubjects((data ?? []) as Subject[])
 }
 
-/** True when the loaded standard subjects match the documented 19 names/order. */
+/** True when the loaded standard subjects match the documented names and order. */
 export function isCatalogComplete(subjects: Subject[]): boolean {
   const names = standardSubjectsOnly(subjects).map((subject) => subject.name)
   return (

@@ -1,4 +1,6 @@
-import { backLink } from '../../lib/ui'
+import { backLink, primaryButton } from '../../lib/ui'
+import { adminInput, adminLabel } from '../../components/admin/AdminUI'
+import { PageLoading } from '../../components/PageLoading'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -37,12 +39,13 @@ type BankQuestion = {
   topics: { name: string } | null
 }
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500 focus:ring-1 focus:ring-gray-500'
-const labelClass = 'mb-1.5 block text-sm text-gray-700'
+const inputClass = adminInput
+const labelClass = adminLabel
 const fieldErrorClass = 'mt-1 text-xs text-red-600'
-const filterClass =
-  'rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500 focus:ring-1 focus:ring-gray-500'
+const filterClass = adminInput
+/** Each editor section sits in its own white card. */
+const sectionClass = 'mb-5 rounded-xl border border-gray-200 bg-white p-5'
+const sectionTitleClass = 'text-sm font-semibold text-gray-900'
 
 function parseIstanbulDateTime(iso: string): { date: string; time: string } {
   const date = new Intl.DateTimeFormat('en-CA', {
@@ -320,7 +323,7 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
     }
     if (distribution.outOfScope > 0) {
       problems.push(
-        `${distribution.outOfScope} sorunun dersi standart 19 ders kapsamı dışında`,
+        `${distribution.outOfScope} sorunun dersi standart dersler kapsamı dışında`,
       )
     }
     if (!values.durationMinutes || values.durationMinutes <= 0) {
@@ -339,13 +342,21 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
 
+  // Clock for time-based UI (published? still running?), refreshed every 15 s
+  // so render itself stays pure.
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 15_000)
+    return () => window.clearInterval(timer)
+  }, [])
+
   const resultsAlreadyPublished = useMemo(() => {
     if (!loadedResultsPublishAt) return false
-    return new Date(loadedResultsPublishAt).getTime() <= Date.now()
-  }, [loadedResultsPublishAt])
+    return new Date(loadedResultsPublishAt).getTime() <= now
+  }, [loadedResultsPublishAt, now])
 
   // Results can only be published once nobody can still be answering.
-  const examStillRunning = Boolean(schedulePreview && schedulePreview.end.getTime() > Date.now())
+  const examStillRunning = Boolean(schedulePreview && schedulePreview.end.getTime() > now)
 
   const fillCustomResultsFromPreview = () => {
     if (!schedulePreview) return
@@ -531,17 +542,17 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
   }, [saveExam, saving])
 
   if (loading) {
-    return <p className="text-sm text-gray-500">Yükleniyor…</p>
+    return <PageLoading label="Deneme yükleniyor…" />
   }
 
   return (
     <div className="mx-auto max-w-4xl">
-      <div className="mb-8 flex flex-col gap-4 border-b border-gray-200 pb-6 sm:flex-row sm:items-start sm:justify-between">
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-gray-900">
             {isEditing ? 'Denemeyi Düzenle' : 'Yeni Deneme'}
           </h1>
-          <p className="mt-1 text-sm text-gray-600">
+          <p className="mt-1 text-sm text-gray-500">
             Soru bankasından soru seçerek deneme oluşturun.
           </p>
         </div>
@@ -549,24 +560,25 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
           type="button"
           disabled={saving}
           onClick={saveExam}
-          className="shrink-0 rounded-md bg-blue-600 dark:bg-blue-500 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 dark:hover:bg-blue-400"
+          className={`shrink-0 ${primaryButton}`}
         >
           {saving ? 'Kaydediliyor…' : 'Kaydet'}
         </button>
       </div>
 
       {generalError && (
-        <p className="mb-6 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p className="mb-5 rounded-lg bg-red-50 px-4 py-2.5 text-sm text-red-700">
           {generalError}
         </p>
       )}
       {success && (
-        <p className="mb-6 rounded-md bg-green-50 px-3 py-2 text-sm text-green-700">
+        <p className="mb-5 rounded-lg bg-emerald-50 px-4 py-2.5 text-sm text-emerald-700">
           {success}
         </p>
       )}
 
-      <section className="mb-10 space-y-4">
+      <section className={`${sectionClass} space-y-4`}>
+        <h2 className={sectionTitleClass}>Deneme bilgileri</h2>
         <div>
           <label htmlFor="title" className={labelClass}>
             Deneme adı
@@ -687,7 +699,7 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
         </div>
 
         {values.examMode === 'scheduled' && (
-          <div className="space-y-4 rounded-md border border-gray-200 bg-gray-50 p-4">
+          <div className="space-y-4 rounded-lg border border-gray-100 bg-gray-50 p-4">
             <h2 className="text-sm font-medium text-gray-900">
               Canlı sınav takvimi
             </h2>
@@ -939,9 +951,9 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
         )}
       </section>
 
-      <section className="mb-10 border-t border-gray-200 pt-8">
+      <section className={sectionClass}>
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-sm font-medium text-gray-900">
+          <h2 className={sectionTitleClass}>
             Seçili sorular ({selectedIds.length})
           </h2>
           {submitAttempted && fieldErrors.questions && (
@@ -950,21 +962,26 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
         </div>
 
         {distribution.total > 0 && (
-          <div className="mb-6 rounded-md border border-gray-200 p-4">
+          <div className="mb-5 rounded-lg border border-gray-100 bg-gray-50 p-4">
             <p className="text-sm font-medium text-gray-900">
               Ders dağılımı · toplam {distribution.total} soru
             </p>
             <p className="mt-1 text-xs text-gray-500">
               Bilgi amaçlıdır; ders başına zorunlu bir ağırlık yoktur.
             </p>
-            <ul className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+            <ul className="mt-3 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
               {distribution.rows.map((row) => (
-                <li
-                  key={row.id}
-                  className={`flex justify-between gap-3 ${row.count === 0 ? 'text-gray-400' : 'text-gray-800'}`}
-                >
-                  <span>{row.name}</span>
-                  <span className="tabular-nums">{row.count}</span>
+                <li key={row.id} className={row.count === 0 ? 'text-gray-400' : 'text-gray-800'}>
+                  <div className="flex justify-between gap-3">
+                    <span className="truncate">{row.name}</span>
+                    <span className="tabular-nums">{row.count}</span>
+                  </div>
+                  <div className="mt-1 h-1 rounded-full bg-gray-200">
+                    <div
+                      className="h-full rounded-full bg-blue-500"
+                      style={{ width: `${distribution.total ? (row.count / distribution.total) * 100 : 0}%` }}
+                    />
+                  </div>
                 </li>
               ))}
             </ul>
@@ -982,11 +999,11 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
             Henüz soru eklenmedi. Aşağıdan soru bankasına göz atın.
           </p>
         ) : (
-          <ul className="divide-y divide-gray-200 border-y border-gray-200">
+          <ul className="divide-y divide-gray-100 rounded-lg border border-gray-100">
             {selectedQuestions.map((question, index) => (
               <li
                 key={question.id}
-                className="flex items-start gap-3 py-3 text-sm"
+                className="flex items-start gap-3 px-3 py-3 text-sm hover:bg-gray-50/70"
               >
                 <span className="mt-0.5 w-6 shrink-0 text-gray-400">{index + 1}.</span>
                 <div className="min-w-0 flex-1">
@@ -1004,7 +1021,7 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
                     type="button"
                     disabled={index === 0}
                     onClick={() => moveQuestion(index, -1)}
-                    className="rounded px-2 py-1 text-xs border border-blue-600 bg-blue-600 font-semibold text-white shadow-sm transition hover:border-blue-700 hover:bg-blue-700 disabled:cursor-not-allowed dark:border-blue-500 dark:bg-blue-500 dark:hover:border-blue-400 dark:hover:bg-blue-400"
+                    className="rounded-md border border-gray-200 bg-white px-2 py-1 text-xs font-medium text-gray-600 transition hover:border-gray-300 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
                     aria-label="Yukarı taşı"
                   >
                     ↑
@@ -1013,7 +1030,7 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
                     type="button"
                     disabled={index === selectedQuestions.length - 1}
                     onClick={() => moveQuestion(index, 1)}
-                    className="rounded px-2 py-1 text-xs border border-blue-600 bg-blue-600 font-semibold text-white shadow-sm transition hover:border-blue-700 hover:bg-blue-700 disabled:cursor-not-allowed dark:border-blue-500 dark:bg-blue-500 dark:hover:border-blue-400 dark:hover:bg-blue-400"
+                    className="rounded-md border border-gray-200 bg-white px-2 py-1 text-xs font-medium text-gray-600 transition hover:border-gray-300 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
                     aria-label="Aşağı taşı"
                   >
                     ↓
@@ -1021,7 +1038,7 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
                   <button
                     type="button"
                     onClick={() => removeQuestion(question.id)}
-                    className="rounded px-2 py-1 text-xs border border-blue-600 bg-blue-600 font-semibold text-white shadow-sm transition hover:border-blue-700 hover:bg-blue-700 disabled:cursor-not-allowed dark:border-blue-500 dark:bg-blue-500 dark:hover:border-blue-400 dark:hover:bg-blue-400"
+                    className="rounded-md border border-red-100 bg-white px-2 py-1 text-xs font-medium text-red-600 transition hover:border-red-200 hover:bg-red-50"
                   >
                     Kaldır
                   </button>
@@ -1032,8 +1049,8 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
         )}
       </section>
 
-      <section className="border-t border-gray-200 pt-8">
-        <h2 className="mb-4 text-sm font-medium text-gray-900">Soru bankası</h2>
+      <section className={sectionClass}>
+        <h2 className={`mb-4 ${sectionTitleClass}`}>Soru bankası</h2>
 
         <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <input
@@ -1089,14 +1106,14 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
           <p className="text-sm text-gray-500">Bu filtrelerle eşleşen soru bulunamadı.</p>
         ) : (
           <ul
-            className={`divide-y divide-gray-200 border-y border-gray-200 ${bank.loading ? 'opacity-60' : ''}`}
+            className={`divide-y divide-gray-100 rounded-lg border border-gray-100 transition-opacity ${bank.loading ? 'opacity-60' : ''}`}
           >
             {bank.rows.map((question) => {
               const isSelected = selectedSet.has(question.id)
               return (
                 <li
                   key={question.id}
-                  className="flex items-start justify-between gap-4 py-3 text-sm"
+                  className="flex items-start justify-between gap-4 px-3 py-3 text-sm hover:bg-gray-50/70"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-2 text-gray-900">
@@ -1111,13 +1128,13 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
                   <button
                     type="button"
                     onClick={() => toggleQuestion(question)}
-                    className={`shrink-0 rounded-md border px-3 py-1 text-xs font-medium ${
+                    className={`shrink-0 rounded-md border px-3 py-1 text-xs font-medium transition ${
                       isSelected
-                        ? 'border-blue-600 bg-blue-600 dark:bg-blue-500 text-white'
-                        : 'border-gray-300 text-gray-700 hover:bg-gray-50'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                        : 'border-gray-200 bg-white text-gray-700 hover:border-blue-300 hover:text-blue-700'
                     }`}
                   >
-                    {isSelected ? 'Eklendi' : 'Ekle'}
+                    {isSelected ? '✓ Eklendi' : '+ Ekle'}
                   </button>
                 </li>
               )
@@ -1127,12 +1144,12 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
         <QuestionPager state={bank} />
       </section>
 
-      <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-gray-200 pt-6">
+      <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white/95 px-5 py-3 shadow-lg backdrop-blur">
         <button
           type="button"
           disabled={saving}
           onClick={saveExam}
-          className="rounded-md bg-blue-600 dark:bg-blue-500 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 dark:hover:bg-blue-400"
+          className={primaryButton}
         >
           {saving ? 'Kaydediliyor…' : 'Kaydet'}
         </button>

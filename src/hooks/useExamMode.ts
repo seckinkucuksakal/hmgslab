@@ -1,33 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { useConfirm, type ConfirmOptions } from './useConfirm'
-
-/**
- * "Exam mode": once a user is in an exam lobby, leaving through the site's
- * own navigation (header tabs, logo, profile/settings, sign-out) or the
- * browser's back button asks first.
- */
-type ExamModeValue = {
-  active: boolean
-  setActive: (active: boolean) => void
-}
-
-const ExamModeContext = createContext<ExamModeValue | null>(null)
-
-const LEAVE_EXAM_DIALOG: ConfirmOptions = {
-  title: 'Sınavdan ayrılıyorsun',
-  message:
-    'Sınav salonundan çıkmak üzeresin. Sınav başladıktan sonra 10 dakika içinde girmezsen hakkın yanar ve bu sınava bir daha giremezsin.',
-  confirmLabel: 'Salondan çık',
-  cancelLabel: 'Salonda kal',
-  tone: 'danger',
-}
-
-const GUARD_STATE_KEY = 'examModeGuard'
-
-export function ExamModeProvider({ children }: { children: ReactNode }) {
-  const [active, setActive] = useState(false)
-  return <ExamModeContext.Provider value={{ active, setActive }}>{children}</ExamModeContext.Provider>
-}
+import { useCallback, useContext, useEffect } from 'react'
+import { useConfirm } from './useConfirm'
+import { ExamModeContext, GUARD_STATE_KEY, LEAVE_EXAM_DIALOG } from './examModeContext'
 
 /**
  * Turn exam mode on while `active` is true. Also warns on tab close / reload,

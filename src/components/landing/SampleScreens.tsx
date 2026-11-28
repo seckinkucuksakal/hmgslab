@@ -100,7 +100,7 @@ function AnalysisSample() {
         </li>
       </ul>
       <figcaption className="mt-4 text-xs text-gray-500 dark:text-slate-400">
-        Standart 19 ders için sonuçlarınız ve konu kırılımı bu ekranda toplanır.
+        Standart 20 ders için sonuçlarınız ve konu kırılımı bu ekranda toplanır.
       </figcaption>
     </figure>
   )

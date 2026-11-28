@@ -269,3 +269,79 @@ body {
     opacity: 1;
   }
 }
+
+/* Payment result (components/PaymentResultView.tsx) */
+.payment-spin {
+  transform-origin: 40px 40px;
+  animation: payment-spin 0.9s linear infinite;
+}
+
+.payment-pop {
+  animation: payment-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+
+.payment-check {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: payment-draw 0.4s ease-out 0.3s forwards;
+}
+
+.payment-fade-up {
+  animation: payment-fade-up 0.35s ease-out 0.45s both;
+}
+
+.payment-delay-1 {
+  animation-delay: 0.55s;
+}
+
+.payment-delay-2 {
+  animation-delay: 0.7s;
+}
+
+@keyframes payment-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes payment-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes payment-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes payment-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .payment-pop,
+  .payment-fade-up {
+    animation: none;
+  }
+  .payment-check {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .payment-spin {
+    animation-duration: 2.4s;
+  }
+}

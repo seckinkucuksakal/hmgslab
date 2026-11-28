@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { getAdminErrorMessage } from '../../lib/admin-errors'
 import { slugify } from '../../lib/slugify'
@@ -9,6 +9,19 @@ import {
   standardSubjectsOnly,
 } from '../../lib/subject-catalog'
 import type { Subject, Topic } from '../../types/question-bank'
+import { PageLoading } from '../../components/PageLoading'
+import { primaryButton } from '../../lib/ui'
+import {
+  AdminError,
+  AdminPageHeader,
+  AdminPanel,
+  AdminStat,
+  AdminStats,
+  StatusDot,
+  adminGhostButton,
+  adminInput,
+  adminLabel,
+} from '../../components/admin/AdminUI'
 
 type LegacySubjectReport = {
   subject_id: string
@@ -18,9 +31,6 @@ type LegacySubjectReport = {
   exam_question_count: number
 }
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500'
-const labelClass = 'mb-1 block text-sm text-gray-700'
 
 export function AdminCatalogPage() {
   const [subjects, setSubjects] = useState<Subject[]>([])
@@ -32,22 +42,26 @@ export function AdminCatalogPage() {
   const [legacyReport, setLegacyReport] = useState<LegacySubjectReport[]>([])
   const [topicSubjectId, setTopicSubjectId] = useState('')
   const [topicName, setTopicName] = useState('')
+  const [openSubjectId, setOpenSubjectId] = useState<string | null>(null)
+  const [questionRefs, setQuestionRefs] = useState<{ subject_id: string; topic_id: string }[]>([])
 
   const loadData = async () => {
     setLoading(true)
     try {
-      const [loadedSubjects, topicsResult, reportResult] = await Promise.all([
+      const [loadedSubjects, topicsResult, reportResult, questionsResult] = await Promise.all([
         fetchSubjects(),
         supabase
           .from('topics')
           .select('id, subject_id, name, slug, sort_order, is_active, created_at')
           .order('sort_order', { ascending: true }),
         supabase.rpc('admin_legacy_subject_report'),
+        supabase.from('questions').select('subject_id, topic_id'),
       ])
 
       setSubjects(loadedSubjects)
       setTopics(topicsResult.data ?? [])
       setLegacyReport((reportResult.data ?? []) as LegacySubjectReport[])
+      setQuestionRefs(questionsResult.data ?? [])
     } catch (loadError) {
       setError(getAdminErrorMessage(loadError as Error))
     }
@@ -124,178 +138,193 @@ export function AdminCatalogPage() {
     await loadData()
   }
 
-  if (loading) {
-    return <p className="text-sm text-gray-500">Yükleniyor…</p>
-  }
+  const questionCounts = useMemo(() => {
+    const bySubject = new Map<string, number>()
+    const byTopic = new Map<string, number>()
+    for (const q of questionRefs) {
+      bySubject.set(q.subject_id, (bySubject.get(q.subject_id) ?? 0) + 1)
+      byTopic.set(q.topic_id, (byTopic.get(q.topic_id) ?? 0) + 1)
+    }
+    return { bySubject, byTopic }
+  }, [questionRefs])
+
+  if (loading) return <PageLoading label="Dersler yükleniyor…" />
 
   const standardSubjects = standardSubjectsOnly(subjects)
   const legacySubjects = legacySubjectsOnly(subjects)
-  const subjectRank = new Map(subjects.map((subject, index) => [subject.id, index]))
-  const orderedTopics = [...topics].sort(
-    (a, b) =>
-      (subjectRank.get(a.subject_id) ?? 0) - (subjectRank.get(b.subject_id) ?? 0) ||
-      (a.sort_order ?? 0) - (b.sort_order ?? 0),
-  )
   const reportBySubject = new Map(legacyReport.map((row) => [row.subject_id, row]))
+  const topicsOf = (subjectId: string) =>
+    topics.filter((t) => t.subject_id === subjectId).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+  const activeTopics = topics.filter((t) => t.is_active).length
+
+  const openSubject = (subjectId: string) => {
+    setOpenSubjectId((current) => (current === subjectId ? null : subjectId))
+    setTopicSubjectId(subjectId)
+    setSuccess(null)
+  }
 
   return (
-    <div className="space-y-10">
-      <div>
-        <h1 className="text-2xl font-semibold text-gray-900">Dersler ve Konular</h1>
-        <p className="mt-1 text-sm text-gray-600">
-          Ders kapsamı sabittir (19 ana ders). Dersler altında konu ekleyip
-          yönetebilirsiniz.
-        </p>
-      </div>
+    <div>
+      <AdminPageHeader
+        title="Dersler ve Konular"
+        description={`Ders kapsamı sabittir (${standardSubjects.length} standart ders). Derslerin altına konu ekleyip yönetebilirsiniz.`}
+      />
+
+      <AdminStats>
+        <AdminStat label="Standart ders" value={standardSubjects.length} />
+        <AdminStat label="Konu" value={topics.length} muted />
+        <AdminStat label="Aktif konu" value={activeTopics} muted />
+        <AdminStat label="Soru" value={questionRefs.length.toLocaleString('tr-TR')} muted />
+      </AdminStats>
 
       {!isCatalogComplete(subjects) && (
-        <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          Standart ders kataloğu eksik veya beklenenden farklı. Veritabanı
-          migration’ının uygulandığını kontrol edin.
+        <p className="mt-4 rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+          Standart ders kataloğu beklenenden farklı. Veritabanı migration'larının uygulandığını kontrol edin.
         </p>
       )}
-
       {error && (
-        <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
-      )}
-      {success && (
-        <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-700">
-          {success}
-        </p>
+        <div className="mt-4">
+          <AdminError>{error}</AdminError>
+        </div>
       )}
 
-      <div>
-        <form onSubmit={handleAddTopic} className="max-w-md space-y-3">
-          <h2 className="text-base font-medium text-gray-900">Yeni konu</h2>
-          <div>
-            <label htmlFor="topicSubject" className={labelClass}>
-              Ders
-            </label>
-            <select
-              id="topicSubject"
-              value={topicSubjectId}
-              onChange={(e) => setTopicSubjectId(e.target.value)}
-              className={inputClass}
-            >
-              <option value="">Seçin</option>
-              {standardSubjects.map((subject) => (
-                <option key={subject.id} value={subject.id}>
-                  {subject.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="topicName" className={labelClass}>
-              Konu adı
-            </label>
-            <input
-              id="topicName"
-              value={topicName}
-              onChange={(e) => setTopicName(e.target.value)}
-              className={inputClass}
-            />
-          </div>
-          <button
-            type="submit"
-            className="rounded-md bg-blue-600 dark:bg-blue-500 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 dark:hover:bg-blue-400"
-          >
-            Konu ekle
-          </button>
-        </form>
-      </div>
-
-      <section>
-        <h2 className="text-base font-medium text-gray-900">Standart dersler</h2>
-        <ol className="mt-4 divide-y divide-gray-200 border-y border-gray-200">
-          {standardSubjects.map((subject) => {
-            const count = topics.filter((t) => t.subject_id === subject.id).length
-            return (
-              <li
-                key={subject.id}
-                className="flex items-center justify-between gap-4 py-3 text-sm"
-              >
-                <div className="flex items-baseline gap-3">
-                  <span className="w-6 text-right tabular-nums text-gray-400">
-                    {subject.sort_order}
-                  </span>
-                  <p className="font-medium text-gray-900">{subject.name}</p>
-                </div>
-                <span className="text-gray-500">{count} konu</span>
-              </li>
-            )
-          })}
-        </ol>
-      </section>
-
-      {legacySubjects.length > 0 && (
-        <section>
-          <h2 className="text-base font-medium text-gray-900">
-            Kapsam dışı eski dersler
-          </h2>
-          <p className="mt-1 text-sm text-gray-600">
-            Bu kayıtlar standart listede yer almaz. Otomatik olarak birleştirilmez
-            veya yeniden adlandırılmaz; ilişkili sorular elle sınıflandırılmalıdır.
-            Yeni soru bu derslere bağlanamaz.
-          </p>
-          <ul className="mt-4 divide-y divide-gray-200 border-y border-gray-200">
-            {legacySubjects.map((subject) => {
-              const report = reportBySubject.get(subject.id)
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <AdminPanel title="Standart dersler" description="Bir derse tıklayınca konuları açılır.">
+          <ol className="divide-y divide-gray-100">
+            {standardSubjects.map((subject) => {
+              const subjectTopics = topicsOf(subject.id)
+              const open = openSubjectId === subject.id
               return (
-                <li
-                  key={subject.id}
-                  className="flex items-center justify-between gap-4 py-3 text-sm"
-                >
-                  <div>
-                    <p className="font-medium text-gray-900">{subject.name}</p>
-                    <p className="text-gray-500">
-                      {report
-                        ? `${report.topic_count} konu · ${report.question_count} soru · ${report.exam_question_count} denemede kullanım`
-                        : subject.slug}
-                    </p>
-                  </div>
+                <li key={subject.id}>
                   <button
                     type="button"
-                    onClick={() => toggleSubjectActive(subject)}
-                    className="text-gray-600 hover:underline"
+                    onClick={() => openSubject(subject.id)}
+                    aria-expanded={open}
+                    className={`flex w-full items-center gap-4 px-5 py-3 text-left text-sm transition hover:bg-gray-50 ${open ? 'bg-gray-50' : ''}`}
                   >
-                    {subject.is_active ? 'Pasifleştir' : 'Aktifleştir'}
+                    <span className="w-6 shrink-0 text-right tabular-nums text-gray-400">{subject.sort_order}</span>
+                    <span className="min-w-0 flex-1 truncate font-medium text-gray-900">{subject.name}</span>
+                    <span className="shrink-0 tabular-nums text-xs text-gray-500">
+                      {subjectTopics.length} konu · {questionCounts.bySubject.get(subject.id) ?? 0} soru
+                    </span>
+                    <svg
+                      aria-hidden
+                      viewBox="0 0 20 20"
+                      className={`h-4 w-4 shrink-0 text-gray-400 transition-transform ${open ? 'rotate-90' : ''}`}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    >
+                      <path d="m8 5 5 5-5 5" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
                   </button>
+                  {open && (
+                    <div className="border-t border-gray-100 bg-gray-50/60 px-5 py-2">
+                      {subjectTopics.length === 0 ? (
+                        <p className="py-3 pl-10 text-sm text-gray-500">Bu derste henüz konu yok.</p>
+                      ) : (
+                        <ul className="divide-y divide-gray-100">
+                          {subjectTopics.map((topic) => (
+                            <li key={topic.id} className="flex items-center gap-3 py-2.5 pl-10 text-sm">
+                              <span className={`min-w-0 flex-1 truncate ${topic.is_active ? 'text-gray-800' : 'text-gray-400'}`}>
+                                {topic.name}
+                              </span>
+                              <span className="shrink-0 tabular-nums text-xs text-gray-500">
+                                {questionCounts.byTopic.get(topic.id) ?? 0} soru
+                              </span>
+                              <StatusDot tone={topic.is_active ? 'green' : 'gray'}>{topic.is_active ? 'Aktif' : 'Pasif'}</StatusDot>
+                              <button
+                                type="button"
+                                onClick={() => void toggleTopicActive(topic)}
+                                className={`${adminGhostButton} px-2.5 py-1 text-xs`}
+                              >
+                                {topic.is_active ? 'Pasifleştir' : 'Aktifleştir'}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
                 </li>
               )
             })}
-          </ul>
-        </section>
-      )}
+          </ol>
+        </AdminPanel>
 
-      <section>
-        <h2 className="text-base font-medium text-gray-900">Mevcut konular</h2>
-        <ul className="mt-4 divide-y divide-gray-200 border-y border-gray-200">
-          {orderedTopics.map((topic) => {
-            const subject = subjects.find((s) => s.id === topic.subject_id)
-            return (
-              <li
-                key={topic.id}
-                className="flex items-center justify-between gap-4 py-3 text-sm"
-              >
-                <div>
-                  <p className="font-medium text-gray-900">{topic.name}</p>
-                  <p className="text-gray-500">
-                    {subject?.name ?? '—'} · {topic.slug}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => toggleTopicActive(topic)}
-                  className="text-gray-600 hover:underline"
+        <div className="space-y-6 lg:sticky lg:top-24">
+          <AdminPanel title="Yeni konu">
+            <form onSubmit={handleAddTopic} className="space-y-3 p-5">
+              <div>
+                <label htmlFor="topicSubject" className={adminLabel}>
+                  Ders
+                </label>
+                <select
+                  id="topicSubject"
+                  value={topicSubjectId}
+                  onChange={(e) => setTopicSubjectId(e.target.value)}
+                  className={adminInput}
                 >
-                  {topic.is_active ? 'Pasifleştir' : 'Aktifleştir'}
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      </section>
+                  <option value="">Seçin</option>
+                  {standardSubjects.map((subject) => (
+                    <option key={subject.id} value={subject.id}>
+                      {subject.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="topicName" className={adminLabel}>
+                  Konu adı
+                </label>
+                <input
+                  id="topicName"
+                  value={topicName}
+                  onChange={(e) => setTopicName(e.target.value)}
+                  placeholder="Örn. Aile Hukuku"
+                  className={adminInput}
+                />
+              </div>
+              <button type="submit" className={`${primaryButton} w-full`}>
+                Konu ekle
+              </button>
+              {success && <p className="text-center text-xs font-medium text-emerald-700">{success}</p>}
+            </form>
+          </AdminPanel>
+
+          {legacySubjects.length > 0 && (
+            <AdminPanel
+              title="Kapsam dışı eski dersler"
+              description="Standart listede yok; yeni soru bağlanamaz. İlgili sorular elle sınıflandırılmalı."
+            >
+              <ul className="divide-y divide-gray-100">
+                {legacySubjects.map((subject) => {
+                  const report = reportBySubject.get(subject.id)
+                  return (
+                    <li key={subject.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-gray-900">{subject.name}</p>
+                        <p className="text-xs text-gray-500">
+                          {report
+                            ? `${report.topic_count} konu · ${report.question_count} soru · ${report.exam_question_count} denemede`
+                            : subject.slug}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void toggleSubjectActive(subject)}
+                        className={`${adminGhostButton} px-2.5 py-1 text-xs`}
+                      >
+                        {subject.is_active ? 'Pasifleştir' : 'Aktifleştir'}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </AdminPanel>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

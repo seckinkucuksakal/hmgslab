@@ -1,4 +1,7 @@
 import { backLink } from '../../lib/ui'
+import { adminGhostButton, adminInput, adminLabel } from '../../components/admin/AdminUI'
+import { primaryButton } from '../../lib/ui'
+import { PageLoading } from '../../components/PageLoading'
 import {
   useCallback,
   useEffect,
@@ -26,11 +29,11 @@ import {
   type QuestionFormValues,
 } from '../../lib/question-form'
 
-const selectClass =
-  'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-gray-500 focus:ring-1 focus:ring-gray-500'
-const inputClass =
-  'w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500 focus:ring-1 focus:ring-gray-500'
-const labelClass = 'mb-1.5 block text-sm text-gray-700'
+const selectClass = adminInput
+const inputClass = adminInput
+const labelClass = adminLabel
+/** Each form section sits in its own white card. */
+const sectionClass = 'mb-5 rounded-xl border border-gray-200 bg-white p-5'
 const fieldErrorClass = 'mt-1 text-xs text-red-600'
 
 type AdminQuestionFormProps = {
@@ -229,18 +232,18 @@ export function AdminQuestionForm({ questionId }: AdminQuestionFormProps) {
   }
 
   if (loading) {
-    return <p className="text-sm text-gray-500">Yükleniyor…</p>
+    return <PageLoading label="Soru yükleniyor…" />
   }
 
   return (
     <div className="mx-auto max-w-3xl">
       <form onSubmit={handleSubmit}>
-        <div className="mb-8 flex flex-col gap-4 border-b border-gray-200 pb-6 sm:flex-row sm:items-start sm:justify-between">
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-2xl font-semibold text-gray-900">
               {isEditing ? 'Soruyu Düzenle' : 'Yeni Soru'}
             </h1>
-            <p className="mt-1 text-sm text-gray-600">
+            <p className="mt-1 text-sm text-gray-500">
               {isEditing
                 ? 'Soru metni, seçenekler ve açıklamayı güncelleyin.'
                 : 'Soru bankasına yeni bir soru ekleyin.'}
@@ -251,7 +254,7 @@ export function AdminQuestionForm({ questionId }: AdminQuestionFormProps) {
             <button
               type="submit"
               disabled={saving}
-              className="rounded-md bg-blue-600 dark:bg-blue-500 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 dark:hover:bg-blue-400"
+              className={primaryButton}
             >
               {saving ? 'Kaydediliyor…' : 'Kaydet'}
             </button>
@@ -260,7 +263,7 @@ export function AdminQuestionForm({ questionId }: AdminQuestionFormProps) {
                 type="button"
                 disabled={saving}
                 onClick={() => saveQuestion(true)}
-                className="rounded-md px-4 py-2 text-sm border border-blue-600 bg-blue-600 font-semibold text-white shadow-sm transition hover:border-blue-700 hover:bg-blue-700 disabled:cursor-not-allowed dark:border-blue-500 dark:bg-blue-500 dark:hover:border-blue-400 dark:hover:bg-blue-400"
+                className={adminGhostButton}
               >
                 Kaydet ve Yeni Soru
               </button>
@@ -279,7 +282,7 @@ export function AdminQuestionForm({ questionId }: AdminQuestionFormProps) {
           </p>
         )}
 
-        <section className="mb-10">
+        <section className={sectionClass}>
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
               <label htmlFor="subject" className={labelClass}>
@@ -362,7 +365,7 @@ export function AdminQuestionForm({ questionId }: AdminQuestionFormProps) {
           </div>
         </section>
 
-        <section className="mb-10">
+        <section className={sectionClass}>
           <label htmlFor="questionText" className="mb-2 block text-sm font-medium text-gray-900">
             Soru metni
           </label>
@@ -375,14 +378,14 @@ export function AdminQuestionForm({ questionId }: AdminQuestionFormProps) {
               setValues((current) => ({ ...current, questionText: e.target.value }))
             }
             placeholder="Soru metnini buraya yazın…"
-            className="w-full rounded-md border border-gray-300 px-4 py-3 text-base leading-relaxed outline-none focus:border-gray-500 focus:ring-1 focus:ring-gray-500"
+            className={`${adminInput} px-4 py-3 text-base leading-relaxed`}
           />
           {submitAttempted && fieldErrors.questionText && (
             <p className={fieldErrorClass}>{fieldErrors.questionText}</p>
           )}
         </section>
 
-        <section className="mb-10">
+        <section className={sectionClass}>
           <div className="mb-4">
             <h2 className="text-sm font-medium text-gray-900">Seçenekler</h2>
             <p className="mt-0.5 text-xs text-gray-500">
@@ -397,10 +400,10 @@ export function AdminQuestionForm({ questionId }: AdminQuestionFormProps) {
                 <li key={key}>
                   <label
                     htmlFor={`option-${key}`}
-                    className={`flex items-start gap-3 rounded-md border px-3 py-2.5 transition-colors ${
+                    className={`flex items-start gap-3 rounded-lg border px-3 py-2 transition-colors ${
                       isCorrect
-                        ? 'border-gray-400 bg-gray-50'
-                        : 'border-gray-200 bg-white'
+                        ? 'border-emerald-300 bg-emerald-50/60'
+                        : 'border-gray-200 bg-white hover:border-gray-300'
                     }`}
                   >
                     <span className="flex items-center gap-2 pt-2">
@@ -415,10 +418,10 @@ export function AdminQuestionForm({ questionId }: AdminQuestionFormProps) {
                             correctOption: key,
                           }))
                         }
-                        className="text-gray-900 focus:ring-gray-500"
+                        className="accent-blue-600"
                         aria-label={`${key} doğru cevap`}
                       />
-                      <span className="w-4 text-sm font-medium text-gray-700">{key}</span>
+                      <span className={`w-4 text-sm font-semibold ${isCorrect ? 'text-emerald-700' : 'text-gray-700'}`}>{key}</span>
                     </span>
                     <input
                       id={`option-${key}`}
@@ -442,7 +445,7 @@ export function AdminQuestionForm({ questionId }: AdminQuestionFormProps) {
           )}
         </section>
 
-        <section className="mb-10">
+        <section className={sectionClass}>
           <label htmlFor="explanation" className={labelClass}>
             Çözüm / Açıklama
           </label>
@@ -458,7 +461,7 @@ export function AdminQuestionForm({ questionId }: AdminQuestionFormProps) {
           />
         </section>
 
-        <section className="mb-10 flex items-center gap-6 text-sm text-gray-600">
+        <section className={`${sectionClass} flex items-center gap-6 text-sm text-gray-600`}>
           <span>Durum</span>
           <label className="flex items-center gap-2">
             <input
@@ -466,7 +469,7 @@ export function AdminQuestionForm({ questionId }: AdminQuestionFormProps) {
               name="status"
               checked={values.isActive}
               onChange={() => setValues((current) => ({ ...current, isActive: true }))}
-              className="text-gray-900 focus:ring-gray-500"
+              className="accent-blue-600"
             />
             Aktif
           </label>
@@ -476,17 +479,17 @@ export function AdminQuestionForm({ questionId }: AdminQuestionFormProps) {
               name="status"
               checked={!values.isActive}
               onChange={() => setValues((current) => ({ ...current, isActive: false }))}
-              className="text-gray-900 focus:ring-gray-500"
+              className="accent-blue-600"
             />
             Pasif
           </label>
         </section>
 
-        <div className="flex flex-wrap items-center gap-3 border-t border-gray-200 pt-6">
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white px-5 py-4">
           <button
             type="submit"
             disabled={saving}
-            className="rounded-md bg-blue-600 dark:bg-blue-500 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 dark:hover:bg-blue-400"
+            className={primaryButton}
           >
             {saving ? 'Kaydediliyor…' : 'Kaydet'}
           </button>
@@ -495,7 +498,7 @@ export function AdminQuestionForm({ questionId }: AdminQuestionFormProps) {
               type="button"
               disabled={saving}
               onClick={() => saveQuestion(true)}
-              className="rounded-md px-4 py-2 text-sm border border-blue-600 bg-blue-600 font-semibold text-white shadow-sm transition hover:border-blue-700 hover:bg-blue-700 disabled:cursor-not-allowed dark:border-blue-500 dark:bg-blue-500 dark:hover:border-blue-400 dark:hover:bg-blue-400"
+              className={adminGhostButton}
             >
               Kaydet ve Yeni Soru
             </button>

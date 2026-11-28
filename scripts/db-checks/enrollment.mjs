@@ -52,5 +52,13 @@ export default async function run({ db, U, sql, q, chk, opts, std, topic, autoEn
   r = await q('a', `insert into question_options (question_id, option_key, option_text, is_correct, sort_order) values ('${Q}','F','x',false,6)`)
   chk('user cannot insert answer options', !r.ok && r.err.includes('permission denied'), r.err)
 
+  // the admin question list archives questions with a direct is_active update
+  r = await q('adm', `update questions set is_active = false where id = '${Q}' returning id`)
+  chk('admin can archive a question', r.ok && r.rows.length === 1, r.err)
+  r = await q('a', `update questions set is_active = true where id = '${Q}' returning id`)
+  chk('non-admin cannot re-activate it (RLS)', r.ok && r.rows.length === 0, r.err)
+  r = await q('adm', `update questions set question_text = 'x' where id = '${Q}'`)
+  chk('question text still not directly writable', !r.ok && r.err.includes('permission denied'), r.err)
+
   await autoEnroll(true)
 }

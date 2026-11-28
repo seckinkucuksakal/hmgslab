@@ -26,4 +26,12 @@ export const routes = {
   yonetimDenemeler: '/yonetim/denemeler',
   yonetimDenemeYeni: '/yonetim/denemeler/yeni',
   yonetimDenemeDuzenle: (examId: string) => `/yonetim/denemeler/${examId}`,
+  yonetimOdemeler: '/yonetim/odemeler',
+  kvkk: '/kvkk',
+  gizlilik: '/gizlilik',
+  cerezPolitikasi: '/cerez-politikasi',
+  kullanimKosullari: '/kullanim-kosullari',
+  mesafeliSatis: '/mesafeli-satis-sozlesmesi',
+  onBilgilendirme: '/on-bilgilendirme-formu',
+  iptalIade: '/iptal-ve-iade-kosullari',
 } as const
