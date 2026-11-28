@@ -1,7 +1,7 @@
 // Usage: npm i --no-save @electric-sql/pglite && node scripts/db-checks/run.mjs
 import { setupDb, failureCount } from './harness.mjs'
 
-const suites = ['privacy', 'exam-content', 'listing', 'billing']
+const suites = ['privacy', 'exam-content', 'listing', 'billing', 'enrollment', 'payments']
 for (const name of suites) {
   console.log(`\n== ${name}`)
   const ctx = await setupDb()

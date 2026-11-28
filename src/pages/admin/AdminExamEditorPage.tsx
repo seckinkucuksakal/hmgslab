@@ -330,6 +330,9 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
       if (schedulePreview.start.getTime() <= Date.now() && !hasAttempts) {
         problems.push('Başlangıç zamanı geçmişte')
       }
+      if (schedulePreview.results.getTime() < schedulePreview.end.getTime()) {
+        problems.push('Sonuç yayın zamanı sınav bitişinden önce olamaz')
+      }
     }
     return problems
   }, [distribution.outOfScope, hasAttempts, schedulePreview, selectedIds.length, selectedQuestions.length, values.durationMinutes, values.examMode, values.title])
@@ -340,6 +343,9 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
     if (!loadedResultsPublishAt) return false
     return new Date(loadedResultsPublishAt).getTime() <= Date.now()
   }, [loadedResultsPublishAt])
+
+  // Results can only be published once nobody can still be answering.
+  const examStillRunning = Boolean(schedulePreview && schedulePreview.end.getTime() > Date.now())
 
   const fillCustomResultsFromPreview = () => {
     if (!schedulePreview) return
@@ -886,7 +892,7 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
                 ) : (
                   <button
                     type="button"
-                    disabled={publishingResults || saving}
+                    disabled={publishingResults || saving || examStillRunning}
                     onClick={handlePublishResultsNow}
                     className="rounded-md border border-amber-600 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
                   >
@@ -897,7 +903,9 @@ export function AdminExamEditorPage({ examId }: AdminExamEditorPageProps) {
                 )}
                 {!resultsAlreadyPublished && (
                   <p className="text-xs text-gray-500">
-                    Bekleme süresini atlayıp sonuçları anında açar.
+                    {examStillRunning
+                      ? 'Sınav bitmeden sonuçlar yayınlanamaz.'
+                      : 'Bekleme süresini atlayıp sonuçları anında açar.'}
                   </p>
                 )}
               </div>

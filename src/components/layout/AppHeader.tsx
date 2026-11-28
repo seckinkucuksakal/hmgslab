@@ -141,7 +141,6 @@ export function AppHeader() {
 
           <div className="relative hidden md:block" ref={menuRef}>
             <NavbarUserButton
-              compact
               displayName={displayName}
               menuOpen={menuOpen}
               onClick={() => setMenuOpen((open) => !open)}

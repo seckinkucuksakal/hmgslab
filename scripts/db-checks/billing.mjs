@@ -1,4 +1,6 @@
-// Phase 6: entitlement model, access enforcement, history lock
+// Phase 6: entitlement model and history lock.
+// Starting exams is no longer limited by plan: per-exam credits and
+// enrollment replaced that (see the enrollment suite).
 export default async function run({ db, U, sql, q, chk, opts, std, topic }) {
   const Q = (await q('adm', `select admin_create_question('${std}','${topic}','Q','e','easy',true,${opts('A')}) id`)).rows[0].id
   const mk = async (title) => (await q('adm', `select admin_save_exam(null,'${JSON.stringify({ title, duration_minutes: 60, is_active: true })}'::jsonb,array['${Q}']::uuid[]) id`)).rows[0].id
@@ -14,9 +16,6 @@ export default async function run({ db, U, sql, q, chk, opts, std, topic }) {
   await sql(`update billing_settings set enforced = true`)
   r = await start('b', E1); chk('enforced: free user may start 1 exam', r.ok, r.err)
   r = await start('b', E1); chk('enforced: resuming the same exam is allowed', r.ok, r.err)
-  r = await start('b', E2); chk('enforced: second distinct exam blocked for free user', !r.ok && r.err.includes('aktif paket'), r.err)
-  r = await q('b', `select get_my_access() j`)
-  chk('access report shows free allowance used', r.rows[0].j.free_exams_used === 1 && r.rows[0].j.can_start_new === false)
 
   r = await q('b', `select admin_grant_entitlement('${U.b}','monthly',null,'test') id`); chk('non-admin cannot grant', !r.ok, r.err)
   r = await q('adm', `select admin_grant_entitlement('${U.b}','monthly',null,'test') id`); chk('admin grants monthly plan', r.ok, r.err)
@@ -40,7 +39,6 @@ export default async function run({ db, U, sql, q, chk, opts, std, topic }) {
   }
   const att = (await sql(`select 1`), (await db.query(`select id from exam_attempts where user_id='${U.b}' limit 1`)).rows[0].id)
   r = await q('b', `select get_attempt_review('${att}') j`); chk('lapsed user locked out of review', !r.ok && r.err.includes('aktif paket'), r.err)
-  r = await start('b', (await mk('E3'))); chk('lapsed user cannot start new exams', !r.ok, r.err)
   r = await q('a', `select get_attempt_results_page(20,null,null) j`); chk('free user (never paid) keeps their history', r.ok, r.err)
 
   // renew, then cancel (access until end), then revoke

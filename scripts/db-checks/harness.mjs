@@ -28,10 +28,24 @@ export async function setupDb() {
 create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb default '{}');
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true),'')::uuid $$;
 create function auth.jwt() returns jsonb language sql stable as $$ select '{}'::jsonb $$;
-create schema private; alter default privileges in schema public grant all on tables to authenticated; alter default privileges in schema public grant all on sequences to authenticated; grant usage on schema public, private, auth to anon, authenticated;`)
+create publication supabase_realtime; create schema private; alter default privileges in schema public grant all on tables to authenticated; alter default privileges in schema public grant all on sequences to authenticated; grant usage on schema public, private, auth to anon, authenticated;`)
 
   const files = fs.readdirSync(migrationsDir).filter((f) => /^\d{14}_.*\.sql$/.test(f)).sort()
   for (const f of files) await db.exec(fs.readFileSync(path.join(migrationsDir, f), 'utf8'))
+
+  // Test fixture: most suites predate per-exam enrollment and only care about
+  // what happens once a user is in. This trigger (sorted before
+  // exam_attempts_require_enrollment) enrolls the user for free on attempt
+  // insert. The enrollment suite switches it off with ctx.autoEnroll(false).
+  await db.exec(`create function public.__test_autoenroll() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.exam_enrollments (user_id, exam_id, status, charged)
+  values (new.user_id, new.exam_id, 'active', false)
+  on conflict (user_id, exam_id) do update set status = 'active';
+  return new;
+end $$;
+create trigger aaa_test_autoenroll before insert on public.exam_attempts
+  for each row execute function public.__test_autoenroll();`)
 
   for (const id of Object.values(U)) {
     await db.exec(`insert into auth.users (id,email) values ('${id}','${id}@example.test')`)
@@ -63,5 +77,8 @@ create schema private; alter default privileges in schema public grant all on ta
   const std = (await db.query(`select id from subjects where slug='ceza-hukuku'`)).rows[0].id
   const topic = (await db.query(`select id from topics where subject_id='${std}' limit 1`)).rows[0].id
 
-  return { db, U, sql, as, q, tryq: q, chk, opts, std, topic }
+  const autoEnroll = (on) =>
+    db.exec(`alter table public.exam_attempts ${on ? 'enable' : 'disable'} trigger aaa_test_autoenroll`)
+
+  return { db, U, sql, as, q, tryq: q, chk, opts, std, topic, autoEnroll }
 }

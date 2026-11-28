@@ -302,12 +302,14 @@ export function UpcomingExamCountdown({ userId, fallback = null }: UpcomingExamC
 
       {checkoutOpen && (
         <ExamCheckoutDialog
+          examId={exam.examId}
           title={exam.title}
           scheduledStartAt={exam.scheduledStartAt}
           questionCount={exam.questionCount}
           durationMinutes={exam.durationMinutes}
           priceKurus={exam.priceKurus}
           onClose={closeCheckout}
+          onPaid={() => void load()}
         />
       )}
     </section>

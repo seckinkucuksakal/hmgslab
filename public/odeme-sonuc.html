@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Ödeme sonucu · HMGSlab</title>
+    <style>
+      body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #111827; background: #fff; }
+      main { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; }
+      h1 { margin: 0; font-size: 18px; font-weight: 600; }
+      p { margin: 8px 0 0; font-size: 14px; color: #6b7280; }
+    </style>
+  </head>
+  <body>
+    <!-- PayTR sends the browser here inside the payment iFrame. This page only
+         tells the parent window to re-check the order; the payment itself is
+         confirmed solely by PayTR's server-to-server notification. -->
+    <main>
+      <div>
+        <h1 id="title">Ödeme işleniyor…</h1>
+        <p id="detail">Lütfen bu pencereyi kapatma.</p>
+      </div>
+    </main>
+    <script src="/odeme-sonuc.js"></script>
+  </body>
+</html>

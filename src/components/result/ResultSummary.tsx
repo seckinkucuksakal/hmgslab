@@ -61,9 +61,6 @@ function ScoreBlock({ score, totalQuestions }: { score: number; totalQuestions: 
           </>
         )}
       </p>
-      <p className="mt-1 text-sm text-gray-500 [@media(max-height:780px)]:hidden dark:text-slate-400">
-        Yanlışlar doğruları götürmez.
-      </p>
     </div>
   )
 }

@@ -411,12 +411,14 @@ export function DenemelerPage() {
 
       {checkoutExam && (
         <ExamCheckoutDialog
+          examId={checkoutExam.id}
           title={checkoutExam.title}
           scheduledStartAt={checkoutExam.exam_mode === 'scheduled' ? checkoutExam.scheduled_start_at : null}
           questionCount={checkoutExam.question_count}
           durationMinutes={checkoutExam.duration_minutes}
           priceKurus={priceOf(checkoutExam)}
           onClose={closeCheckout}
+          onPaid={() => void refresh()}
         />
       )}
     </div>

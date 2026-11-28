@@ -1,35 +1,54 @@
-import { useEffect, useRef, useState } from 'react'
-import { formatTry } from '../lib/credits'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { formatTry, notifyCreditsChanged } from '../lib/credits'
 import { formatIstanbulDateTimeShort } from '../lib/istanbul-time'
+import {
+  cancelOrder,
+  getOrderStatus,
+  paytrIframeUrl,
+  startPaytrPayment,
+  type PaytrResultMessage,
+} from '../lib/payments'
 import { primaryButton } from '../lib/ui'
 
-/**
- * Payment provider goes here: when PAYMENTS_ENABLED, "Ödemeye geç" should call
- * createExamOrder(examId) and hand the order id to the provider's checkout;
- * the provider's webhook fulfils the order, which also enrolls the user.
- */
-const PAYMENTS_ENABLED = false
+const POLL_MS = 3000
 
 type ExamCheckoutDialogProps = {
+  examId: string
   title: string
   scheduledStartAt: string | null
   questionCount: number
   durationMinutes: number
   priceKurus: number
   onClose: () => void
+  /** Called once the server has confirmed the payment (the user is enrolled). */
+  onPaid?: () => void
 }
 
-/** Per-exam purchase summary (site-styled; never the browser's own dialog). */
+type Step =
+  | { kind: 'summary' }
+  | { kind: 'starting' }
+  | { kind: 'paying'; token: string; orderId: string }
+  | { kind: 'paid' }
+  | { kind: 'failed'; orderId: string | null; message: string }
+
+/**
+ * Per-exam purchase: summary, then PayTR's hosted card form in an iFrame.
+ * The exam is unlocked only when PayTR's server-to-server notification has
+ * marked the order paid; this dialog just watches the order's status.
+ */
 export function ExamCheckoutDialog({
+  examId,
   title,
   scheduledStartAt,
   questionCount,
   durationMinutes,
   priceKurus,
   onClose,
+  onPaid,
 }: ExamCheckoutDialogProps) {
-  const [notice, setNotice] = useState(false)
+  const [step, setStep] = useState<Step>({ kind: 'summary' })
   const payRef = useRef<HTMLButtonElement>(null)
+  const orderId = step.kind === 'paying' ? step.orderId : null
 
   useEffect(() => {
     const previouslyFocused = document.activeElement as HTMLElement | null
@@ -44,71 +63,157 @@ export function ExamCheckoutDialog({
     }
   }, [onClose])
 
+  const begin = async (previousOrderId: string | null = null) => {
+    setStep({ kind: 'starting' })
+    try {
+      if (previousOrderId) await cancelOrder(previousOrderId)
+      const { token, order_id } = await startPaytrPayment(examId)
+      setStep({ kind: 'paying', token, orderId: order_id })
+    } catch (err) {
+      setStep({
+        kind: 'failed',
+        orderId: null,
+        message: err instanceof Error ? err.message : 'Ödeme başlatılamadı. Lütfen tekrar deneyin.',
+      })
+    }
+  }
+
+  const checkStatus = useCallback(async () => {
+    if (!orderId) return
+    const status = await getOrderStatus(orderId).catch(() => null)
+    if (status === 'paid') {
+      setStep({ kind: 'paid' })
+      notifyCreditsChanged()
+      onPaid?.()
+    } else if (status === 'failed') {
+      setStep({ kind: 'failed', orderId, message: 'Ödeme tamamlanamadı. Kartından para çekilmedi.' })
+    }
+  }, [orderId, onPaid])
+
+  // While the card form is open, watch the order; the result page inside the
+  // iFrame also pings us so we check right away instead of at the next tick.
+  useEffect(() => {
+    if (!orderId) return
+    const timer = window.setInterval(() => void checkStatus(), POLL_MS)
+    const onMessage = (event: MessageEvent<PaytrResultMessage>) => {
+      if (event.origin !== window.location.origin || event.data?.type !== 'paytr-result') return
+      void checkStatus()
+    }
+    window.addEventListener('message', onMessage)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('message', onMessage)
+    }
+  }, [orderId, checkStatus])
+
+  const paying = step.kind === 'paying'
+
   return (
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-gray-900/40 px-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="exam-checkout-title"
-      onClick={onClose}
+      onClick={paying ? undefined : onClose}
     >
       <div
-        className="w-full max-w-md overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900"
+        className={`flex max-h-[92vh] w-full flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 ${
+          paying ? 'max-w-lg' : 'max-w-md'
+        }`}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="px-6 pb-5 pt-6">
-          <h2
-            id="exam-checkout-title"
-            className="text-lg font-semibold text-gray-900 dark:text-slate-100"
-          >
-            {title}
-          </h2>
-          <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">
-            {scheduledStartAt ? `${formatIstanbulDateTimeShort(scheduledStartAt)} · ` : ''}
-            {questionCount} soru · {durationMinutes} dk
-          </p>
-
-          <div className="mt-5 flex items-baseline justify-between border-t border-gray-100 pt-4 dark:border-slate-800">
-            <span className="text-sm text-gray-600 dark:text-slate-400">Ücret</span>
-            <span className="text-xl font-semibold tabular-nums text-gray-900 dark:text-slate-100">
-              {formatTry(priceKurus)}
-            </span>
+        <div className={paying ? 'border-b border-gray-100 px-6 py-4 dark:border-slate-800' : 'px-6 pb-5 pt-6'}>
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h2 id="exam-checkout-title" className="text-lg font-semibold text-gray-900 dark:text-slate-100">
+                {title}
+              </h2>
+              <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">
+                {scheduledStartAt ? `${formatIstanbulDateTimeShort(scheduledStartAt)} · ` : ''}
+                {questionCount} soru · {durationMinutes} dk
+              </p>
+            </div>
+            {paying && (
+              <span className="shrink-0 text-lg font-semibold tabular-nums text-gray-900 dark:text-slate-100">
+                {formatTry(priceKurus)}
+              </span>
+            )}
           </div>
 
-          {scheduledStartAt && (
-            <p className="mt-3 text-xs text-gray-500 dark:text-slate-400">
-              Sınav başladıktan sonra 10 dakika içinde girmezsen hakkın yanar.
-            </p>
-          )}
+          {!paying && (
+            <>
+              <div className="mt-5 flex items-baseline justify-between border-t border-gray-100 pt-4 dark:border-slate-800">
+                <span className="text-sm text-gray-600 dark:text-slate-400">Ücret</span>
+                <span className="text-xl font-semibold tabular-nums text-gray-900 dark:text-slate-100">
+                  {formatTry(priceKurus)}
+                </span>
+              </div>
 
-          {notice && (
-            <p
-              role="status"
-              className="mt-4 rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              Online ödeme henüz açık değil.
-            </p>
+              {scheduledStartAt && step.kind !== 'paid' && (
+                <p className="mt-3 text-xs text-gray-500 dark:text-slate-400">
+                  Sınav başladıktan sonra 10 dakika içinde girmezsen hakkın yanar.
+                </p>
+              )}
+
+              {step.kind === 'paid' && (
+                <p role="status" className="mt-4 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                  Ödeme alındı, bu denemeye kaydın tamamlandı.
+                </p>
+              )}
+              {step.kind === 'failed' && (
+                <p role="alert" className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                  {step.message}
+                </p>
+              )}
+            </>
           )}
         </div>
 
+        {paying && (
+          <div className="min-h-0 flex-1 overflow-y-auto bg-white">
+            <iframe
+              title="PayTR güvenli ödeme"
+              src={paytrIframeUrl(step.token)}
+              allow="payment"
+              className="block h-[600px] w-full border-0"
+            />
+            <p className="border-t border-gray-100 px-6 py-3 text-xs text-gray-500">
+              Kart bilgilerin doğrudan PayTR'nin güvenli sayfasına girilir, HMGSlab'e ulaşmaz.
+            </p>
+          </div>
+        )}
+
         <div className="flex flex-col-reverse gap-2 border-t border-gray-100 bg-gray-50 px-6 py-4 sm:flex-row sm:justify-end dark:border-slate-800 dark:bg-slate-950/40">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            Vazgeç
-          </button>
-          <button
-            ref={payRef}
-            type="button"
-            onClick={() => {
-              if (!PAYMENTS_ENABLED) setNotice(true)
-            }}
-            className={primaryButton}
-          >
-            Ödemeye geç
-          </button>
+          {step.kind === 'paid' ? (
+            <button ref={payRef} type="button" onClick={onClose} className={primaryButton}>
+              Tamam
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                {paying ? 'Kapat' : 'Vazgeç'}
+              </button>
+              {!paying && (
+                <button
+                  ref={payRef}
+                  type="button"
+                  disabled={step.kind === 'starting'}
+                  onClick={() => void begin(step.kind === 'failed' ? step.orderId : null)}
+                  className={primaryButton}
+                >
+                  {step.kind === 'starting'
+                    ? 'Hazırlanıyor…'
+                    : step.kind === 'failed'
+                      ? 'Tekrar dene'
+                      : 'Ödemeye geç'}
+                </button>
+              )}
+            </>
+          )}
         </div>
       </div>
     </div>

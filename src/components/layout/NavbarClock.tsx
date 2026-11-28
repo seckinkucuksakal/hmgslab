@@ -37,11 +37,11 @@ export function NavbarUserButton({
     <button
       type="button"
       onClick={onClick}
-      className="flex max-w-[10rem] items-center gap-2 rounded-md px-2 py-1.5 text-sm text-gray-700 transition hover:bg-gray-100 sm:max-w-[11rem]"
+      className="flex max-w-[10rem] items-center gap-2 rounded-md px-2 py-1.5 text-sm text-gray-700 transition hover:bg-gray-100"
       aria-expanded={menuOpen}
       aria-haspopup="menu"
       aria-label={compact ? `Hesap menüsü: ${displayName}` : undefined}
-      title={compact ? displayName : undefined}
+      title={displayName}
     >
       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-gray-200 text-[11px] font-medium text-gray-700">
         {getInitial(displayName)}

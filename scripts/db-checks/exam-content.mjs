@@ -68,10 +68,12 @@ r=await save('adm',E2,{is_active:false},[Q3]); chk('unpublish clears freeze',r.o
 // scheduled flow + results publish control
 const fut=new Date(Date.now()+86400e3).toISOString()
 const E3=(await save('adm',null,{exam_mode:'scheduled',scheduled_start_at:fut,is_active:true},[Q2])).rows[0].id; chk('scheduled future exam publishes',!!E3)
-r=await q('adm',`select admin_publish_exam_results('${E3}') j`); chk('admin results publish still works',r.ok,r.err)
+r=await q('adm',`select admin_publish_exam_results('${E3}') j`); chk('results publish blocked before the exam ends',!r.ok&&r.err.includes('sınav bitmeden'),r.err)
 r=await q('a',`select admin_publish_exam_results('${E3}') j`); chk('non-admin results publish blocked',!r.ok)
 await db.exec(`alter table exams disable trigger exams_guard_lifecycle; update exams set scheduled_start_at=now()-interval '10 minutes', lobby_open_at=now()-interval '1 hour' where id='${E3}'; alter table exams enable trigger exams_guard_lifecycle`).catch(e=>console.log('setup',e.message))
-r=await q('adm',`select admin_publish_exam_results('${E3}') j`); chk('results publish still works after exam start',r.ok,r.err)
+r=await q('adm',`select admin_publish_exam_results('${E3}') j`); chk('results publish still blocked while the exam runs',!r.ok&&r.err.includes('sınav bitmeden'),r.err)
+await db.exec(`alter table exams disable trigger exams_guard_lifecycle; update exams set scheduled_start_at=now()-interval '2 hours', lobby_open_at=now()-interval '3 hours' where id='${E3}'; alter table exams enable trigger exams_guard_lifecycle`)
+r=await q('adm',`select admin_publish_exam_results('${E3}') j`); chk('results publish works once the exam has ended',r.ok,r.err)
 r=await q('adm',`update exams set duration_minutes=10 where id='${E3}'`); chk('started scheduled exam duration locked',!r.ok,r.err)
 r=await q('adm',`update exams set content_frozen_at=null where id='${E1}'`); chk('freeze marker not client-writable',(await db.query(`select content_frozen_at is not null f from exams where id='${E1}'`)).rows[0].f)
 
