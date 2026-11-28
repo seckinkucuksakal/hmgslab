@@ -60,5 +60,14 @@ export default async function run({ db, U, sql, q, chk, opts, std, topic, autoEn
   r = await q('adm', `update questions set question_text = 'x' where id = '${Q}'`)
   chk('question text still not directly writable', !r.ok && r.err.includes('permission denied'), r.err)
 
+  // display names: at most 20 characters
+  r = await q('a', `update profiles set display_name = '${'x'.repeat(21)}' where id = '${U.a}'`)
+  chk('21-character display name refused', !r.ok && r.err.includes('profiles_display_name_length'), r.err)
+  r = await q('a', `update profiles set display_name = '${'x'.repeat(20)}' where id = '${U.a}'`)
+  chk('20-character display name accepted', r.ok, r.err)
+  await sql(`insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-4000-8000-0000000000d1', 'long@example.test', '{"display_name": "  Çok Uzun Bir Görünen Ad Burada Duruyor  "}')`)
+  const signupName = (await db.query(`select display_name from profiles where id = '00000000-0000-4000-8000-0000000000d1'`)).rows[0]?.display_name
+  chk('long sign-up name is trimmed and cut to 20', signupName === 'Çok Uzun Bir Görünen', JSON.stringify(signupName))
+
   await autoEnroll(true)
 }

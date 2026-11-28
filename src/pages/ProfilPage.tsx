@@ -5,6 +5,7 @@ import { ThemeToggle } from '../components/ThemeToggle'
 import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
 import {
+  DISPLAY_NAME_MAX,
   changePassword,
   deleteOwnAccount,
   getProfileSettingsErrorMessage,
@@ -232,11 +233,14 @@ export function ProfilPage() {
               id="displayName"
               type="text"
               required
-              maxLength={60}
+              maxLength={DISPLAY_NAME_MAX}
               value={displayName}
               onChange={(event) => setDisplayName(event.target.value)}
               className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500 focus:ring-1 focus:ring-gray-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             />
+            <p className="mt-1 text-right text-xs tabular-nums text-gray-400">
+              {displayName.trim().length}/{DISPLAY_NAME_MAX}
+            </p>
           </div>
 
           <button

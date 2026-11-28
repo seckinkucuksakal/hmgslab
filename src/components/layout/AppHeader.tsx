@@ -86,7 +86,7 @@ export function AppHeader() {
             className="group flex shrink-0 items-center gap-2.5"
           >
             <SiteLogo size={32} className="transition group-hover:opacity-90" />
-            <span className="hidden text-base font-semibold tracking-tight text-gray-900 sm:inline">
+            <span className="hidden text-base font-semibold tracking-tight text-gray-900 xl:inline">
               {SITE_NAME}
             </span>
           </Link>

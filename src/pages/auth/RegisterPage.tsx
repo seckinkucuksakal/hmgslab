@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { DISPLAY_NAME_MAX, displayNameProblem } from '../../lib/profile-settings'
 import { Link, useNavigate } from 'react-router-dom'
 import { AuthLayout } from '../../components/AuthLayout'
 import { PasswordInput } from '../../components/PasswordInput'
@@ -48,8 +49,9 @@ export function RegisterPage() {
     const trimmedName = displayName.trim()
     const trimmedEmail = email.trim()
 
-    if (trimmedName.length < 2) {
-      setError('Görünen ad en az 2 karakter olmalıdır.')
+    const nameProblem = displayNameProblem(trimmedName)
+    if (nameProblem) {
+      setError(nameProblem)
       return
     }
 
@@ -241,9 +243,12 @@ export function RegisterPage() {
             autoComplete="name"
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
-            maxLength={60}
+            maxLength={DISPLAY_NAME_MAX}
             className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500 focus:ring-1 focus:ring-gray-500"
           />
+          <p className="mt-1 text-right text-xs tabular-nums text-gray-400">
+            {displayName.trim().length}/{DISPLAY_NAME_MAX}
+          </p>
         </div>
 
         <div>

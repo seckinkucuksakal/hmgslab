@@ -6,7 +6,7 @@ export function NavbarClock() {
 
   return (
     <div
-      className="hidden shrink-0 border-l border-gray-200 pl-3 text-right md:block"
+      className="hidden shrink-0 border-l border-gray-200 pl-3 text-right xl:block"
       aria-label={`${SITE_NAME} sunucu saati`}
       title={`${formattedDate} · ${formattedTime}`}
     >
@@ -37,7 +37,7 @@ export function NavbarUserButton({
     <button
       type="button"
       onClick={onClick}
-      className="flex max-w-[10rem] items-center gap-2 rounded-md px-2 py-1.5 text-sm text-gray-700 transition hover:bg-gray-100"
+      className="flex shrink-0 items-center gap-2 rounded-md px-2 py-1.5 text-sm text-gray-700 transition hover:bg-gray-100"
       aria-expanded={menuOpen}
       aria-haspopup="menu"
       aria-label={compact ? `Hesap menüsü: ${displayName}` : undefined}
@@ -46,7 +46,7 @@ export function NavbarUserButton({
       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-gray-200 text-[11px] font-medium text-gray-700">
         {getInitial(displayName)}
       </span>
-      {!compact && <span className="truncate">{displayName}</span>}
+      {!compact && <span className="whitespace-nowrap">{displayName}</span>}
     </button>
   )
 }
