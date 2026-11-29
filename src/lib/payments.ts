@@ -32,13 +32,27 @@ export async function startPaytrPayment(examId: string): Promise<PaytrStart> {
 
 export type OrderStatus = 'pending' | 'paid' | 'canceled' | 'failed'
 
-/** The order's status as the server sees it (only PayTR's callback sets "paid"). */
-export async function getOrderStatus(orderId: string): Promise<OrderStatus | null> {
+export type MyOrder = {
+  id: string
+  status: OrderStatus
+  amount_kurus: number
+  exam_id: string | null
+}
+
+/** One of my recent orders as the server sees it (only PayTR's callback sets "paid"). */
+export async function getMyOrder(orderId: string): Promise<MyOrder | null> {
   const { data, error } = await supabase.rpc('get_my_credit_orders')
   if (error) throw error
-  const order = (data as { id: string; status: OrderStatus }[]).find((o) => o.id === orderId)
-  return order?.status ?? null
+  return (data as MyOrder[]).find((o) => o.id === orderId) ?? null
 }
+
+/** The order's status as the server sees it. */
+export async function getOrderStatus(orderId: string): Promise<OrderStatus | null> {
+  return (await getMyOrder(orderId))?.status ?? null
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+export const isOrderId = (value: string | null): value is string => !!value && UUID_RE.test(value)
 
 /** Abandon an unpaid order so a retry starts a fresh one. */
 export async function cancelOrder(orderId: string): Promise<void> {

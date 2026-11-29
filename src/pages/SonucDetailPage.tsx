@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { backLink, primaryButton } from '../lib/ui'
 import { getAttemptReview, getReviewErrorMessage } from '../lib/exam-review'
 import { getAttemptRanking } from '../lib/exam-ranking'
@@ -13,6 +13,7 @@ import { PageLoading } from '../components/PageLoading'
 import { ResultSummary } from '../components/result/ResultSummary'
 import { QuestionReview } from '../components/result/QuestionReview'
 import { panelClass } from '../components/result/status-styles'
+import { backLabel, routes } from '../lib/routes'
 
 type Screen = 'ozet' | 'sorular'
 
@@ -70,6 +71,15 @@ export function SonucDetailPage() {
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [searchParams, setSearchParams] = useSearchParams()
+  const location = useLocation()
+  // Where the user came from; kept on first render because switching tabs
+  // here replaces the history entry's state.
+  const [backTo] = useState(() => {
+    const from = (location.state as { from?: unknown } | null)?.from
+    return typeof from === 'string' && from.startsWith('/') && !from.startsWith('//')
+      ? from
+      : routes.sonuclar
+  })
   const screen: Screen = searchParams.get('ekran') === 'sorular' ? 'sorular' : 'ozet'
   const subjectId = searchParams.get('ders')
 
@@ -143,8 +153,8 @@ export function SonucDetailPage() {
   }
 
   const back = (
-    <Link to="/sonuclar" className={backLink}>
-      ← Sonuçlar
+    <Link to={backTo} className={backLink}>
+      ← {backLabel(backTo)}
     </Link>
   )
 

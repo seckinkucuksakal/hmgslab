@@ -1,5 +1,5 @@
 import { primaryButton } from '../lib/ui'
-import { routes } from '../lib/routes'
+import { fromHere, routes } from '../lib/routes'
 import { HMGS_PASSING_SCORE } from '../lib/hmgs'
 import { PageLoading } from '../components/PageLoading'
 import { AnswerBar, ScoreRing } from '../components/result/ResultVisuals'
@@ -210,6 +210,7 @@ function ResultCard({ result }: { result: AttemptResultListItem }) {
   return (
     <Link
       to={routes.sonucDetay(result.id)}
+      state={fromHere()}
       className="group flex items-center gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:gap-5 sm:p-5 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-900"
     >
       <ScoreRing result={result} />

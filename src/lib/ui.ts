@@ -9,7 +9,7 @@ const focusRing =
 
 export const primaryButton = [
   'inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition',
-  'hover:bg-blue-700 disabled:cursor-not-allowed disabled:hover:bg-blue-600',
+  'hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-blue-600',
   'dark:bg-blue-500 dark:hover:bg-blue-400 dark:disabled:hover:bg-blue-500',
   focusRing,
 ].join(' ')

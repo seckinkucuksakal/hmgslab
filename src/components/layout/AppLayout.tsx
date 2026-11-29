@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { PageLoading } from '../PageLoading'
 import { Outlet } from 'react-router-dom'
 import { AppHeader } from './AppHeader'
+import { ResultReleaseNotifier } from '../ResultReleaseNotifier'
 
 export function AppLayout() {
   return (
@@ -12,6 +13,7 @@ export function AppLayout() {
           <Outlet />
         </Suspense>
       </main>
+      <ResultReleaseNotifier />
     </div>
   )
 }

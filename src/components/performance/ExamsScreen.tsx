@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { HMGS_PASSING_SCORE } from '../../lib/hmgs'
+import { fromHere } from '../../lib/routes'
 import { useFillViewport } from '../../hooks/useFillViewport'
 import { formatIstanbulDateTimeShort } from '../../lib/istanbul-time'
 import type { PendingExamPerformance, RecentExamPerformance } from '../../types/performance'
@@ -30,6 +31,7 @@ export function ExamsScreen({ exams, pending }: ExamsScreenProps) {
             <li key={exam.attempt_id} className="border-b border-gray-100 dark:border-slate-800">
               <Link
                 to={`/sonuclar/${exam.attempt_id}`}
+                state={fromHere()}
                 className="flex items-center justify-between gap-4 py-3.5"
               >
                 <span className="min-w-0">
@@ -51,6 +53,7 @@ export function ExamsScreen({ exams, pending }: ExamsScreenProps) {
             <li key={exam.attempt_id} className="border-b border-gray-100 last:border-0 dark:border-slate-800">
               <Link
                 to={`/sonuclar/${exam.attempt_id}`}
+                state={fromHere()}
                 className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2 py-3.5 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,14rem)_5rem_9rem_1rem]"
               >
                 <span className="min-w-0">

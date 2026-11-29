@@ -12,7 +12,7 @@ import { formatExamScore } from '../lib/exam-score'
 import { HMGS_PASSING_SCORE } from '../lib/hmgs'
 import { formatIstanbulDateTimeShort } from '../lib/istanbul-time'
 import { getUserPerformanceAnalytics } from '../lib/performance'
-import { routes } from '../lib/routes'
+import { fromHere, routes } from '../lib/routes'
 import { primaryButton, textLink } from '../lib/ui'
 import type { AttemptResultListItem } from '../types/exam-review'
 import { isResultEmbargo } from '../types/exam-review'
@@ -107,6 +107,7 @@ export function HomePage() {
                 <li key={result.id}>
                   <Link
                     to={routes.sonucDetay(result.id)}
+                    state={fromHere()}
                     className="-mx-2 flex items-center gap-4 rounded-xl px-2 py-3 transition hover:bg-gray-50 dark:hover:bg-slate-800/50"
                   >
                     <ScoreRing result={result} />

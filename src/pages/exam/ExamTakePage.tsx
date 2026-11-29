@@ -1,5 +1,9 @@
 import { backLink } from '../../lib/ui'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useFinalSeconds } from '../../hooks/useFinalSeconds'
+import { ExamNotepad } from '../../components/exam/ExamNotepad'
+import { QuestionMap } from '../../components/exam/QuestionMap'
+import { clearExamNotes, examNotesKey } from '../../lib/exam-notes'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { useProfile } from '../../hooks/useProfile'
@@ -73,6 +77,8 @@ export function ExamTakePage() {
   const [unsavedAtSubmit, setUnsavedAtSubmit] = useState(0)
   const [submitting, setSubmitting] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
+  const [mapOpen, setMapOpen] = useState(false)
+  const closeMap = useCallback(() => setMapOpen(false), [])
   const [remainingSeconds, setRemainingSeconds] = useState(0)
   const [flagged, setFlagged] = useState<Set<string>>(() => new Set())
   const [filter, setFilter] = useState<QuestionFilter>('all')
@@ -99,11 +105,13 @@ export function ExamTakePage() {
   )
 
   const flagsKey = attemptId && userId ? examFlagsKey(userId, attemptId) : null
+  const notesKey = attemptId && userId ? examNotesKey(userId, attemptId) : null
 
   const clearLocalState = useCallback(() => {
     queue?.clear()
     if (flagsKey) clearExamFlags(flagsKey)
-  }, [queue, flagsKey])
+    if (notesKey) clearExamNotes(notesKey)
+  }, [queue, flagsKey, notesKey])
 
   // A new question starts at the top of the page, not where the last one
   // was scrolled to.
@@ -329,6 +337,7 @@ export function ExamTakePage() {
 
   const inputsLocked =
     submitting || remainingSeconds <= 0 || queueState.closed || sync?.status !== 'in_progress'
+  const finalSeconds = useFinalSeconds(remainingSeconds, !inputsLocked)
 
   const setAnswer = (optionId: string | null) => {
     if (!queue || !currentQuestion || inputsLocked) return
@@ -448,10 +457,9 @@ export function ExamTakePage() {
     )
   }
 
-  const timerClass =
-    remainingSeconds <= 300
-      ? 'text-red-700 tabular-nums'
-      : 'text-gray-900 tabular-nums'
+  const timerClass = finalSeconds
+    ? 'text-red-600 tabular-nums'
+    : 'text-gray-900 tabular-nums'
 
   const currentFlagged = flagged.has(currentQuestion.id)
   const visibleIndexes = questions
@@ -589,130 +597,85 @@ export function ExamTakePage() {
       </main>
 
       <footer className="shrink-0 border-t border-gray-200 bg-white px-4 py-3 sm:px-6">
-        <div className="mx-auto max-w-3xl">
-          <div
-            className="mb-2 -mt-1.5 flex max-h-24 flex-wrap gap-1.5 overflow-y-auto overscroll-contain pr-1.5 pt-1.5"
-            role="group"
-            aria-label="Sorular"
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
+          <button
+            type="button"
+            disabled={prevIndex === null}
+            onClick={() => prevIndex !== null && setCurrentIndex(prevIndex)}
+            className={`min-h-11 rounded-md px-4 py-2 text-sm border border-blue-600 bg-blue-600 font-semibold text-white shadow-sm transition hover:border-blue-700 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-blue-500 dark:bg-blue-500 dark:hover:border-blue-400 dark:hover:bg-blue-400 ${focusRing}`}
           >
-            {visibleIndexes.length === 0 ? (
-              <p className="text-xs text-gray-500">Bu filtrede soru yok.</p>
-            ) : (
-              visibleIndexes.map((index) => {
-                const question = questions[index]
-                const isCurrent = index === currentIndex
-                const isAnswered = answeredSet.has(question.id)
-                const isFlagged = flagged.has(question.id)
-                return (
-                  <button
-                    key={question.id}
-                    type="button"
-                    onClick={() => setCurrentIndex(index)}
-                    className={`relative h-10 min-w-10 touch-manipulation rounded border px-2 text-xs font-medium sm:h-8 sm:min-w-8 ${focusRing} ${
-                      isCurrent
-                        ? 'border-blue-600 bg-blue-600 dark:bg-blue-500 text-white'
-                        : isAnswered
-                          ? 'border-gray-400 bg-gray-100 text-gray-900'
-                          : 'border-gray-200 text-gray-600 hover:border-gray-400'
-                    }`}
-                    aria-label={`Soru ${question.sort_order}${isAnswered ? ', cevaplandı' : ', boş'}${isFlagged ? ', işaretli' : ''}`}
-                    aria-current={isCurrent ? 'step' : undefined}
-                  >
-                    {question.sort_order}
-                    {isFlagged && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-amber-500"
-                      />
-                    )}
-                  </button>
-                )
-              })
-            )}
-          </div>
+            Önceki
+          </button>
 
-          <div className="flex items-center justify-between gap-3">
-              <button
-                type="button"
-                disabled={prevIndex === null}
-                onClick={() => prevIndex !== null && setCurrentIndex(prevIndex)}
-                className={`min-h-11 rounded-md px-4 py-2 text-sm border border-blue-600 bg-blue-600 font-semibold text-white shadow-sm transition hover:border-blue-700 hover:bg-blue-700 disabled:cursor-not-allowed dark:border-blue-500 dark:bg-blue-500 dark:hover:border-blue-400 dark:hover:bg-blue-400 ${focusRing}`}
-              >
-                Önceki
-              </button>
-            <div className="hidden sm:block">
-          <div
-            role="group"
-            aria-label="Soru filtresi"
-            className="flex flex-wrap gap-1.5"
+          {/* all questions: opens the question map */}
+          <button
+            type="button"
+            onClick={() => setMapOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={mapOpen}
+            className={`flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg border border-gray-200 px-3 py-1.5 text-left transition hover:border-gray-400 hover:bg-gray-50 sm:px-4 ${focusRing}`}
           >
-            {(Object.keys(filterLabels) as QuestionFilter[]).map((key) => {
-              const count =
-                key === 'all'
-                  ? questions.length
-                  : key === 'blank'
-                    ? blankCount
-                    : flaggedCount
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={filter === key}
-                  onClick={() => setFilter(key)}
-                  className={`min-h-9 rounded-full border px-3 py-1 text-xs font-medium ${focusRing} ${
-                    filter === key
-                      ? 'border-blue-600 bg-blue-600 dark:bg-blue-500 text-white'
-                      : 'border-gray-300 text-gray-700 hover:bg-gray-50'
-                  }`}
-                >
-                  {filterLabels[key]} ({count})
-                </button>
-              )
-            })}
-          </div>
-            </div>
-              <button
-                type="button"
-                disabled={nextIndex === null}
-                onClick={() => nextIndex !== null && setCurrentIndex(nextIndex)}
-                className={`min-h-11 rounded-md px-4 py-2 text-sm border border-blue-600 bg-blue-600 font-semibold text-white shadow-sm transition hover:border-blue-700 hover:bg-blue-700 disabled:cursor-not-allowed dark:border-blue-500 dark:bg-blue-500 dark:hover:border-blue-400 dark:hover:bg-blue-400 ${focusRing}`}
-              >
-                Sonraki
-              </button>
-          </div>
-          <div className="mt-2 sm:hidden">
-          <div
-            role="group"
-            aria-label="Soru filtresi (mobil)"
-            className="flex flex-wrap gap-1.5"
-          >
-            {(Object.keys(filterLabels) as QuestionFilter[]).map((key) => {
-              const count =
-                key === 'all'
-                  ? questions.length
-                  : key === 'blank'
-                    ? blankCount
-                    : flaggedCount
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={filter === key}
-                  onClick={() => setFilter(key)}
-                  className={`min-h-9 rounded-full border px-3 py-1 text-xs font-medium ${focusRing} ${
-                    filter === key
-                      ? 'border-blue-600 bg-blue-600 dark:bg-blue-500 text-white'
-                      : 'border-gray-300 text-gray-700 hover:bg-gray-50'
-                  }`}
-                >
-                  {filterLabels[key]} ({count})
-                </button>
-              )
-            })}
-          </div>
-          </div>
+            <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-gray-500" aria-hidden>
+              <path
+                d="M3.5 3.5h4v4h-4zM12.5 3.5h4v4h-4zM3.5 12.5h4v4h-4zM12.5 12.5h4v4h-4z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold tabular-nums text-gray-900">
+                Soru {currentQuestion.sort_order} / {questions.length}
+              </span>
+              <span className="block truncate text-[11px] text-gray-500">
+                {answeredSet.size} cevaplı
+                {flaggedCount > 0 && ` · ${flaggedCount} işaretli`}
+                {filter !== 'all' && ` · ${filterLabels[filter]}`}
+              </span>
+            </span>
+          </button>
+
+          {nextIndex === null ? (
+            // last question: finish from here (asks first)
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => setShowConfirm(true)}
+              className={`min-h-11 rounded-md px-4 py-2 text-sm border border-blue-600 bg-blue-600 font-semibold text-white shadow-sm transition hover:border-blue-700 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-blue-500 dark:bg-blue-500 dark:hover:border-blue-400 dark:hover:bg-blue-400 ${focusRing}`}
+            >
+              Sınavı bitir
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setCurrentIndex(nextIndex)}
+              className={`min-h-11 rounded-md px-4 py-2 text-sm border border-blue-600 bg-blue-600 font-semibold text-white shadow-sm transition hover:border-blue-700 hover:bg-blue-700 dark:border-blue-500 dark:bg-blue-500 dark:hover:border-blue-400 dark:hover:bg-blue-400 ${focusRing}`}
+            >
+              Sonraki
+            </button>
+          )}
         </div>
       </footer>
+
+      {mapOpen && (
+        <QuestionMap
+          questions={questions}
+          currentIndex={currentIndex}
+          answered={answeredSet}
+          flagged={flagged}
+          filter={filter}
+          onFilter={setFilter}
+          visibleIndexes={visibleIndexes}
+          onSelect={(index) => {
+            setCurrentIndex(index)
+            setMapOpen(false)
+          }}
+          onClose={closeMap}
+        />
+      )}
+
+      <ExamNotepad key={notesKey ?? 'notes'} storageKey={notesKey} />
 
       {showConfirm && (
         <div

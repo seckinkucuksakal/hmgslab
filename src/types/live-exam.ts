@@ -59,6 +59,8 @@ export type StudentExamListItem = {
   results_available: boolean
   seconds_until_start?: number
   server_now?: string
+  /** Admin-only test exam */
+  is_test?: boolean
 }
 
 export const liveExamStateLabels: Record<LiveExamState, string> = {

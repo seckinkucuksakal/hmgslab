@@ -7,6 +7,7 @@ import { LobbyChat } from '../../components/exam/LobbyChat'
 import { useExamLobby } from '../../hooks/useExamLobby'
 import { useExamMode, useLeaveExamGuard } from '../../hooks/useExamMode'
 import { useServerCountdown } from '../../hooks/useServerClock'
+import { useFinalSeconds } from '../../hooks/useFinalSeconds'
 import {
   formatCountdown,
   formatIstanbulDate,
@@ -51,6 +52,12 @@ export function ExamLobbyPage() {
     status?.seconds_until_start,
     status?.server_now ?? '',
   )
+
+  const countdownLive =
+    !starting &&
+    (status?.exam_state === 'lobby_open' ||
+      (status?.exam_state === 'upcoming' && !!status?.can_enter_lobby))
+  const finalSeconds = useFinalSeconds(countdownSeconds, countdownLive)
 
   const refreshStatus = useCallback(async () => {
     if (!examId) return null
@@ -212,7 +219,11 @@ export function ExamLobbyPage() {
               ? 'Sınav başlıyor'
               : 'Giriş kapandı'}
       </p>
-      <p className="mt-1 text-5xl font-semibold tabular-nums tracking-tight sm:text-6xl">
+      <p
+        className={`mt-1 text-5xl font-semibold tabular-nums tracking-tight sm:text-6xl ${
+          finalSeconds ? 'text-red-600 dark:text-red-400' : ''
+        }`}
+      >
         {showCountdown && !starting ? formatCountdown(countdownSeconds) : '00:00'}
       </p>
       <p className="mt-2 text-sm text-gray-500 dark:text-slate-400">

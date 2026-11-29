@@ -345,3 +345,77 @@ body {
     animation-duration: 2.4s;
   }
 }
+
+/* Results announcement: the card slides up from the corner. */
+.release-toast {
+  animation: release-toast-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+
+@keyframes release-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* An exam whose results just came out glows softly for a minute. */
+.release-glow {
+  animation: release-glow 1.8s ease-in-out infinite;
+}
+
+@keyframes release-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px rgb(37 99 235 / 0.35), 0 0 0 0 rgb(37 99 235 / 0);
+  }
+  50% {
+    box-shadow: 0 0 0 1px rgb(37 99 235 / 0.6), 0 0 24px 2px rgb(37 99 235 / 0.28);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .release-toast {
+    animation: none;
+  }
+  .release-glow {
+    animation: none;
+    box-shadow: 0 0 0 2px rgb(37 99 235 / 0.5);
+  }
+}
+
+/* Question map: the sheet rises, the backdrop fades. */
+.question-map-in {
+  animation: question-map-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.question-map-fade {
+  animation: question-map-fade 0.2s ease-out both;
+}
+
+@keyframes question-map-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes question-map-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .question-map-in,
+  .question-map-fade {
+    animation: none;
+  }
+}

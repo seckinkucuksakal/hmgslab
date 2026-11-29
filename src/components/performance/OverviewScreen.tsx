@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { HMGS_PASSING_SCORE } from '../../lib/hmgs'
+import { fromHere } from '../../lib/routes'
 import { useFillViewport } from '../../hooks/useFillViewport'
 import type { SubjectPerformanceStat, UserPerformanceAnalytics } from '../../types/performance'
 import { panelClass } from '../result/status-styles'
@@ -157,6 +158,7 @@ export function OverviewScreen({ analytics, subjects, onOpenSubject, onOpenExams
                 <li key={exam.attempt_id} className={i === 2 ? '[@media(max-height:780px)]:hidden' : undefined}>
                   <Link
                     to={`/sonuclar/${exam.attempt_id}`}
+                    state={fromHere()}
                     className="group flex items-baseline justify-between gap-3 border-b border-gray-100 py-2 last:border-0 dark:border-slate-800"
                   >
                     <span className="truncate text-sm font-semibold text-gray-900 group-hover:underline group-hover:underline-offset-4 dark:text-slate-100">

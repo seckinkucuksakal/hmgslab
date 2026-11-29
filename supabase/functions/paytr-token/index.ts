@@ -98,8 +98,9 @@ Deno.serve(async (req) => {
       user_name: profile?.display_name?.trim() || user.email,
       user_address: 'Türkiye',
       user_phone: '0000000000',
-      merchant_ok_url: `${siteOrigin}/odeme-sonuc.html?durum=ok`,
-      merchant_fail_url: `${siteOrigin}/odeme-sonuc.html?durum=hata`,
+      // the order id lets a full-page 3D Secure return show this order's result
+      merchant_ok_url: `${siteOrigin}/odeme-sonuc.html?durum=ok&siparis=${order.id}`,
+      merchant_fail_url: `${siteOrigin}/odeme-sonuc.html?durum=hata&siparis=${order.id}`,
       timeout_limit: '30',
       currency,
       test_mode: testMode,

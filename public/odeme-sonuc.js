@@ -2,7 +2,10 @@
 // inside the checkout iFrame; some 3D Secure flows navigate the whole tab
 // instead, so the page must also work on its own.
 ;(function () {
-  var ok = new URLSearchParams(window.location.search).get('durum') === 'ok'
+  var params = new URLSearchParams(window.location.search)
+  var ok = params.get('durum') === 'ok'
+  var order = params.get('siparis') || ''
+  if (!/^[0-9a-f-]{36}$/i.test(order)) order = ''
   var inFrame = window.parent && window.parent !== window
   var title = document.getElementById('title')
   var detail = document.getElementById('detail')
@@ -18,15 +21,12 @@
     return
   }
 
-  // Opened full-tab: send the user back to the exam list. The exam is unlocked
-  // by PayTR's server notification, not by this page.
-  var target = '/denemeler?odeme=' + (ok ? 'basarili' : 'hata')
-  detail.textContent = ok
-    ? 'Kaydın tamamlanıyor, denemelere yönlendiriliyorsun…'
-    : 'Kartından para çekilmedi. Denemelere yönlendiriliyorsun…'
+  // Opened full-tab: go straight back to the exam list, which shows the same
+  // confirmation window as the in-page checkout. The exam is unlocked by
+  // PayTR's server notification, not by this page.
+  var target = '/denemeler?odeme=' + (ok ? 'basarili' : 'hata') + (order ? '&siparis=' + order : '')
+  detail.textContent = 'Yönlendiriliyorsun…'
   back.href = target
   back.hidden = false
-  window.setTimeout(function () {
-    window.location.replace(target)
-  }, 2500)
+  window.location.replace(target)
 })()

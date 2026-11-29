@@ -35,3 +35,17 @@ export const routes = {
   onBilgilendirme: '/on-bilgilendirme-formu',
   iptalIade: '/iptal-ve-iade-kosullari',
 } as const
+
+/** Router state for links into a result page, so "back" returns here. */
+export function fromHere(): { from: string } {
+  return { from: window.location.pathname + window.location.search }
+}
+
+/** Label for the back link on a result page, by the page it came from. */
+export function backLabel(from: string): string {
+  const path = from.split('?')[0]
+  if (path === routes.home) return 'Ana sayfa'
+  if (path.startsWith(routes.denemeler)) return 'Denemeler'
+  if (path.startsWith(routes.performans)) return 'Performans'
+  return 'Sonuçlar'
+}

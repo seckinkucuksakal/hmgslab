@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
+import { fromHere } from '../lib/routes'
 import {
   fetchStudentExams,
   getLiveExamErrorMessage,
@@ -17,6 +18,10 @@ import { PageLoading } from '../components/PageLoading'
 import { enrollInExam, formatTry, getMyCredits, notifyCreditsChanged } from '../lib/credits'
 import { useConfirm } from '../hooks/useConfirm'
 import { ExamCheckoutDialog } from '../components/ExamCheckoutDialog'
+import { PaymentReturn } from '../components/PaymentReturn'
+import { isOrderId } from '../lib/payments'
+import { RESULTS_RELEASED_EVENT } from '../lib/result-releases'
+import { useServerClock } from '../hooks/useServerClock'
 import { primaryButton, secondaryButton } from '../lib/ui'
 import type { StudentExamListItem } from '../types/live-exam'
 import { liveExamStateLabels } from '../types/live-exam'
@@ -30,24 +35,37 @@ function sortNewestFirst(list: StudentExamListItem[]): StudentExamListItem[] {
   return [...list].sort((a, b) => when(b) - when(a))
 }
 
+/** How long an exam glows after its results come out. */
+const RELEASE_GLOW_MS = 60_000
+
 export function DenemelerPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   // Set when a 3D Secure flow sent the whole tab to /odeme-sonuc.html, which
   // then redirects here. Read once, then removed from the address bar.
-  const [paymentNotice, setPaymentNotice] = useState<'basarili' | 'hata' | null>(() => {
+  // A successful return with its order id shows the same confirmation window
+  // as the in-page checkout; otherwise a notice above the list.
+  const [returnedOrderId, setReturnedOrderId] = useState<string | null>(() => {
+    const order = searchParams.get('siparis')
+    return searchParams.get('odeme') === 'basarili' && isOrderId(order) ? order : null
+  })
+  const [paymentNotice, setPaymentNotice] = useState<'basarili' | 'hata' | 'bekliyor' | null>(() => {
     const value = searchParams.get('odeme')
-    return value === 'basarili' || value === 'hata' ? value : null
+    if (value === 'hata') return 'hata'
+    if (value === 'basarili' && !isOrderId(searchParams.get('siparis'))) return 'basarili'
+    return null
   })
   useEffect(() => {
-    if (!searchParams.has('odeme')) return
+    if (!searchParams.has('odeme') && !searchParams.has('siparis')) return
     const next = new URLSearchParams(searchParams)
     next.delete('odeme')
+    next.delete('siparis')
     setSearchParams(next, { replace: true })
     notifyCreditsChanged()
   }, [searchParams, setSearchParams])
   const confirm = useConfirm()
+  const { serverNow } = useServerClock()
   const [exams, setExams] = useState<StudentExamListItem[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -105,6 +123,9 @@ export function DenemelerPage() {
       if (document.visibilityState === 'visible') void refresh()
     }
     const timer = window.setInterval(onVisible, 30_000)
+    // results of an exam I took just came out: update its button right away
+    const onReleased = () => void refresh()
+    window.addEventListener(RESULTS_RELEASED_EVENT, onReleased)
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', onVisible)
     window.addEventListener('online', onVisible)
@@ -112,6 +133,7 @@ export function DenemelerPage() {
     return () => {
       cancelled = true
       window.clearInterval(timer)
+      window.removeEventListener(RESULTS_RELEASED_EVENT, onReleased)
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('focus', onVisible)
       window.removeEventListener('online', onVisible)
@@ -152,7 +174,7 @@ export function DenemelerPage() {
         }
 
         if (exam.finalized_attempt_id && exam.results_available) {
-          navigate(`/sonuclar/${exam.finalized_attempt_id}`)
+          navigate(`/sonuclar/${exam.finalized_attempt_id}`, { state: fromHere() })
           return
         }
 
@@ -177,7 +199,7 @@ export function DenemelerPage() {
 
       // a finished practice exam opens its results; retaking is a separate button
       if (exam.finalized_attempt_id) {
-        navigate(`/sonuclar/${exam.finalized_attempt_id}`)
+        navigate(`/sonuclar/${exam.finalized_attempt_id}`, { state: fromHere() })
         return
       }
 
@@ -248,13 +270,11 @@ export function DenemelerPage() {
     if (exam.in_progress_attempt_id) return 'Sınava dön'
     if (exam.finalized_attempt_id && exam.results_available) return 'Sonuçları gör'
     if (exam.finalized_attempt_id) return 'Tamamlandı'
-    if (
-      exam.can_enter_exam &&
-      (exam.live_state === 'in_progress_entry_open' ||
-        exam.live_state === 'in_progress_entry_closed')
-    ) {
-      return 'Sınava gir'
+    // entry window (10 min after start) is over and I never went in
+    if (exam.live_state === 'in_progress_entry_closed' || exam.live_state === 'results_pending') {
+      return 'Giriş kapandı'
     }
+    if (exam.can_enter_exam && exam.live_state === 'in_progress_entry_open') return 'Sınava gir'
     if (exam.can_enter_lobby) return 'Giriş alanına git'
     if (exam.live_state === 'results_published') return 'Sonuçları gör'
     return 'Kaydın tamam'
@@ -341,6 +361,15 @@ export function DenemelerPage() {
     )
   }
 
+  // An exam whose results came out in the last minute glows.
+  const nowMs = serverNow?.getTime() ?? null
+  const justReleased = (exam: StudentExamListItem) => {
+    if (nowMs === null || !exam.finalized_attempt_id || exam.exam_mode !== 'scheduled') return false
+    if (!exam.results_available || !exam.results_publish_at) return false
+    const since = nowMs - new Date(exam.results_publish_at).getTime()
+    return since >= 0 && since < RELEASE_GLOW_MS
+  }
+
   const featured = pickFeatured(exams)
   const rest = exams.filter((exam) => exam !== featured)
 
@@ -350,7 +379,7 @@ export function DenemelerPage() {
         <div
           role="status"
           className={`mb-5 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm ${
-            paymentNotice === 'basarili'
+            paymentNotice !== 'hata'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300'
               : 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300'
           }`}
@@ -358,15 +387,19 @@ export function DenemelerPage() {
           <span
             aria-hidden
             className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${
-              paymentNotice === 'basarili' ? 'bg-emerald-500' : 'bg-red-500'
+              paymentNotice !== 'hata' ? 'bg-emerald-500' : 'bg-red-500'
             }`}
           >
-            {paymentNotice === 'basarili' ? '✓' : '!'}
+            {paymentNotice !== 'hata' ? '✓' : '!'}
           </span>
           <span className="flex-1">
             {paymentNotice === 'basarili' ? (
               <>
                 <span className="font-semibold">Ödeme başarılı.</span> Kaydın tamamlandı; denemeye aşağıdan girebilirsin.
+              </>
+            ) : paymentNotice === 'bekliyor' ? (
+              <>
+                <span className="font-semibold">Ödemen alındı.</span> Kaydın birkaç dakika içinde tamamlanacak.
               </>
             ) : (
               <>
@@ -417,14 +450,33 @@ export function DenemelerPage() {
       ) : (
         <>
           {featured && (
-            <section className="rounded-xl border border-blue-100 bg-blue-50/70 px-5 py-4 dark:border-blue-900/60 dark:bg-blue-950/30">
+            <section
+              className={`rounded-xl border px-5 py-4 transition-colors ${
+                justReleased(featured)
+                  ? 'release-glow border-blue-300 bg-blue-50 dark:border-blue-700 dark:bg-blue-950/50'
+                  : 'border-blue-100 bg-blue-50/70 dark:border-blue-900/60 dark:bg-blue-950/30'
+              }`}
+            >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-blue-700 dark:text-blue-300">
                     {whenLabel(featured)}
-                    {statusNote(featured) && ` · ${statusNote(featured)}`}
+                    {justReleased(featured) ? (
+                      <span className="font-semibold"> · Sonuçlar açıklandı</span>
+                    ) : (
+                      statusNote(featured) && ` · ${statusNote(featured)}`
+                    )}
                   </p>
-                  <h2 className="mt-1 font-semibold text-gray-900 dark:text-slate-100">{featured.title}</h2>
+                  <h2
+                    className={`mt-1 ${
+                      justReleased(featured)
+                        ? 'font-bold text-blue-700 dark:text-blue-300'
+                        : 'font-semibold text-gray-900 dark:text-slate-100'
+                    }`}
+                  >
+                    {featured.title}
+                    {featured.is_test && <TestTag />}
+                  </h2>
                   <p className="mt-0.5 text-sm text-gray-500 dark:text-slate-400">
                     {featured.question_count} soru · {featured.duration_minutes} dk
                   </p>
@@ -439,17 +491,35 @@ export function DenemelerPage() {
               {rest.map((exam) => (
                 <li
                   key={exam.id}
-                  className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+                  className={`-mx-3 flex flex-col gap-3 rounded-xl px-3 py-4 transition-colors sm:flex-row sm:items-center sm:justify-between sm:gap-6 ${
+                    justReleased(exam) ? 'release-glow bg-blue-50 dark:bg-blue-950/40' : ''
+                  }`}
                 >
                   <div className="min-w-0">
-                    <h3 className="font-semibold text-gray-900 dark:text-slate-100">{exam.title}</h3>
+                    <h3
+                      className={
+                        justReleased(exam)
+                          ? 'font-bold text-blue-700 dark:text-blue-300'
+                          : 'font-semibold text-gray-900 dark:text-slate-100'
+                      }
+                    >
+                      {exam.title}
+                      {exam.is_test && <TestTag />}
+                    </h3>
                     <p className="mt-0.5 text-sm text-gray-500 dark:text-slate-400">
                       {exam.question_count} soru · {exam.duration_minutes} dk
-                      {statusNote(exam) && (
+                      {justReleased(exam) ? (
                         <>
                           {' · '}
-                          <span className={statusNoteTone(exam)}>{statusNote(exam)}</span>
+                          <span className="font-semibold text-blue-700 dark:text-blue-300">Sonuçlar açıklandı</span>
                         </>
+                      ) : (
+                        statusNote(exam) && (
+                          <>
+                            {' · '}
+                            <span className={statusNoteTone(exam)}>{statusNote(exam)}</span>
+                          </>
+                        )
                       )}
                     </p>
                   </div>
@@ -459,6 +529,19 @@ export function DenemelerPage() {
             </ul>
           )}
         </>
+      )}
+
+      {returnedOrderId && (
+        <PaymentReturn
+          orderId={returnedOrderId}
+          examTitle={(examId) => exams.find((exam) => exam.id === examId)?.title ?? 'Deneme'}
+          onPaid={() => void refresh()}
+          onUnconfirmed={(reason) => {
+            setReturnedOrderId(null)
+            setPaymentNotice(reason === 'failed' ? 'hata' : 'bekliyor')
+          }}
+          onClose={() => setReturnedOrderId(null)}
+        />
       )}
 
       {checkoutExam && (
@@ -527,4 +610,13 @@ function pickFeatured(exams: StudentExamListItem[]): StudentExamListItem | null 
     (exam) => exam.exam_mode === 'scheduled' && exam.live_state === 'upcoming',
   )
   return upcoming[upcoming.length - 1] ?? null
+}
+
+/** Marks admin-only test exams; nobody else sees them. */
+function TestTag() {
+  return (
+    <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 align-middle text-[11px] font-medium text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+      Test · yalnızca admin
+    </span>
+  )
 }

@@ -112,11 +112,10 @@ export function ExamHall({ me, participants, online, seats: seatMap, enrolledCou
             Salonda
           </p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">
-            {presentCount}
-            <span className="text-gray-300 dark:text-slate-600"> / {Math.max(enrolledCount, presentCount)}</span>
+            {presentCount} <span className="text-sm font-medium text-gray-500 dark:text-slate-400">kişi</span>
           </p>
           <p className="mt-0.5 text-xs text-gray-500 dark:text-slate-400">
-            {mySeat ? `Koltuğun ${mySeat}` : 'Koltuk ayrılıyor…'}
+            {Math.max(enrolledCount, presentCount)} kayıtlı · {mySeat ? `Koltuğun ${mySeat}` : 'Koltuk ayrılıyor…'}
           </p>
         </div>
       </div>
