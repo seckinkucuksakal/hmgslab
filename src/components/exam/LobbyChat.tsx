@@ -64,7 +64,7 @@ export function LobbyChat({ me, feed, chatOpen, connected, onSend }: LobbyChatPr
 
       <div
         ref={listRef}
-        className="flex-1 space-y-2.5 overflow-y-auto px-4 py-3"
+        className="flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden px-4 py-3"
         aria-live="polite"
         aria-relevant="additions"
       >
@@ -101,7 +101,7 @@ export function LobbyChat({ me, feed, chatOpen, connected, onSend }: LobbyChatPr
                   {initialOf(message.display_name)}
                 </span>
               )}
-              <div className={['max-w-[80%]', mine ? 'text-right' : ''].join(' ')}>
+              <div className={['min-w-0 max-w-[80%]', mine ? 'text-right' : ''].join(' ')}>
                 {!mine && (
                   <p className="mb-0.5 text-[11px] font-medium text-gray-500 dark:text-slate-400">
                     {message.display_name}
@@ -109,7 +109,7 @@ export function LobbyChat({ me, feed, chatOpen, connected, onSend }: LobbyChatPr
                 )}
                 <p
                   className={[
-                    'inline-block whitespace-pre-wrap break-words rounded-lg px-3 py-1.5 text-left text-sm',
+                    'inline-block max-w-full whitespace-pre-wrap rounded-lg px-3 py-1.5 text-left text-sm [overflow-wrap:anywhere]',
                     mine
                       ? 'bg-blue-600 text-white dark:bg-blue-500'
                       : 'bg-gray-100 text-gray-900 dark:bg-slate-800 dark:text-slate-100',

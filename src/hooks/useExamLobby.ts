@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import {
+  claimLobbySeat,
   getLobbyState,
+  releaseLobbySeat,
+  type SeatMap,
   isNotEnrolledError,
   lobbyTopic,
   sendLobbyMessage,
@@ -11,6 +14,8 @@ import {
 
 const ROSTER_REFRESH_MS = 15_000
 const JOIN_SETTLE_MS = 3_000
+/** Seat heartbeat; the server frees a seat after 40 s without one. */
+const SEAT_HEARTBEAT_MS = 15_000
 
 export type LobbyFeedItem =
   | { kind: 'message'; message: LobbyMessage }
@@ -29,6 +34,7 @@ export function useExamLobby(examId: string | undefined, enabled: boolean) {
   const [notEnrolled, setNotEnrolled] = useState(false)
   const [connected, setConnected] = useState(false)
   const [lastJoin, setLastJoin] = useState<{ name: string; at: number } | null>(null)
+  const [seats, setSeats] = useState<SeatMap>({})
 
   const stateRef = useRef<LobbyState | null>(null)
   useEffect(() => {
@@ -58,6 +64,24 @@ export function useExamLobby(examId: string | undefined, enabled: boolean) {
     let announceAfter = Number.POSITIVE_INFINITY
     let present = new Set<string>()
     let rosterTimer: number | undefined
+    let seatTimer: number | undefined
+    let seatRefresh: number | undefined
+    let seated = false
+
+    // Claiming also refreshes the heartbeat and returns everyone's seat.
+    const refreshSeats = () => {
+      void claimLobbySeat(examId)
+        .then((map) => {
+          seated = true
+          if (!cancelled) setSeats(map)
+        })
+        .catch(() => {})
+    }
+    // Someone entered or left: re-read the plan shortly after (batched).
+    const scheduleSeatRefresh = () => {
+      window.clearTimeout(seatRefresh)
+      seatRefresh = window.setTimeout(refreshSeats, 600)
+    }
 
     const announceJoin = (id: string, name: string) => {
       const at = new Date().toISOString()
@@ -133,6 +157,7 @@ export function useExamLobby(examId: string | undefined, enabled: boolean) {
           }
           present = new Set(ids)
           setOnline(ids)
+          scheduleSeatRefresh()
         })
         .subscribe((status) => {
           if (status === 'SUBSCRIBED') {
@@ -146,6 +171,9 @@ export function useExamLobby(examId: string | undefined, enabled: boolean) {
             }, ROSTER_REFRESH_MS)
             setConnected(true)
             void room.track({ joined_at: new Date().toISOString() })
+            refreshSeats()
+            window.clearInterval(seatTimer)
+            seatTimer = window.setInterval(refreshSeats, SEAT_HEARTBEAT_MS)
           } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
             setConnected(false)
           }
@@ -155,6 +183,10 @@ export function useExamLobby(examId: string | undefined, enabled: boolean) {
     return () => {
       cancelled = true
       window.clearInterval(rosterTimer)
+      window.clearInterval(seatTimer)
+      window.clearTimeout(seatRefresh)
+      // leaving the hall (or the exam starting) frees the seat right away
+      if (seated) void releaseLobbySeat(examId)
       if (channel) void supabase.removeChannel(channel)
       setConnected(false)
     }
@@ -178,6 +210,7 @@ export function useExamLobby(examId: string | undefined, enabled: boolean) {
     state,
     feed,
     online,
+    seats,
     connected,
     notEnrolled,
     lastJoin,

@@ -84,3 +84,21 @@ export function initialOf(name: string): string {
   const trimmed = name.trim()
   return trimmed ? trimmed.charAt(0).toLocaleUpperCase('tr-TR') : '?'
 }
+
+/** Server-assigned exam hall seats: user id -> seat number (1-based). */
+export type SeatMap = Record<string, number>
+
+type ClaimResult = { my_seat: number; seats: { seat_no: number; user_id: string }[] }
+
+/** Takes (or keeps) my seat and refreshes the heartbeat; returns the current map. */
+export async function claimLobbySeat(examId: string): Promise<SeatMap> {
+  const { data, error } = await supabase.rpc('claim_lobby_seat', { p_exam_id: examId })
+  if (error) throw error
+  const result = data as ClaimResult
+  return Object.fromEntries(result.seats.map((s) => [s.user_id, s.seat_no]))
+}
+
+/** Frees my seat so the next person can take it. Best effort. */
+export async function releaseLobbySeat(examId: string): Promise<void> {
+  await supabase.rpc('release_lobby_seat', { p_exam_id: examId })
+}

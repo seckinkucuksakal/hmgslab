@@ -284,6 +284,7 @@ export function ExamLobbyPage() {
               me={lobby.state.me}
               participants={lobby.state.participants}
               online={lobby.online}
+              seats={lobby.seats}
               enrolledCount={lobby.state.enrolled_count}
               headline={headline}
               footer={footer}

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { initialOf } from '../../lib/lobby'
+import { initialOf, type SeatMap } from '../../lib/lobby'
 
 type ExamHallProps = {
   me: string
@@ -7,6 +7,8 @@ type ExamHallProps = {
   participants: Record<string, string>
   /** user ids currently in the room */
   online: string[]
+  /** Server-assigned seats (user id -> seat number), see claim_lobby_seat. */
+  seats: SeatMap
   enrolledCount: number
   /** Countdown / status block shown at the top of the hall. */
   headline: ReactNode
@@ -22,7 +24,7 @@ const MIN_ROWS = 3
 const ROW_LETTERS = 'ABCDEFGHIJKLMNOPRSTUVYZ'
 
 type Seat =
-  | { kind: 'taken'; userId: string; name: string; isMe: boolean; present: boolean }
+  | { kind: 'taken'; userId: string; name: string; isMe: boolean }
   | { kind: 'empty'; key: string }
 
 function SeatCell({ seat, code }: { seat: Seat; code: string }) {
@@ -35,12 +37,10 @@ function SeatCell({ seat, code }: { seat: Seat; code: string }) {
     )
   }
 
-  const label = `${code} · ${seat.isMe ? 'Sen' : seat.name}${seat.present ? '' : ' (henüz gelmedi)'}`
+  const label = `${code} · ${seat.isMe ? 'Sen' : seat.name}`
   const style = seat.isMe
     ? 'bg-blue-600 text-white shadow-[0_0_0_3px_rgba(37,99,235,0.18)] dark:bg-blue-500'
-    : seat.present
-      ? 'bg-gray-800 text-white dark:bg-slate-200 dark:text-slate-900'
-      : 'bg-white text-gray-400 ring-1 ring-inset ring-gray-300 dark:bg-slate-900 dark:text-slate-500 dark:ring-slate-600'
+    : 'bg-gray-800 text-white dark:bg-slate-200 dark:text-slate-900'
 
   return (
     <span
@@ -49,7 +49,7 @@ function SeatCell({ seat, code }: { seat: Seat; code: string }) {
       className={`relative flex h-8 w-8 items-center justify-center rounded-md text-xs font-semibold transition-colors duration-500 sm:h-10 sm:w-10 xl:h-12 xl:w-12 xl:text-sm ${style}`}
     >
       {initialOf(seat.name)}
-      {seat.present && !seat.isMe && (
+      {!seat.isMe && (
         <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" />
       )}
     </span>
@@ -57,36 +57,44 @@ function SeatCell({ seat, code }: { seat: Seat; code: string }) {
 }
 
 /**
- * The exam hall as a top-down seat map: everyone enrolled has a fixed seat
- * (stable order, so nobody jumps around), filled when they are in the room.
+ * The exam hall as a top-down seat map. Seats come from the server: whoever
+ * enters takes the first free seat and keeps it; leaving frees it. Only
+ * people in the room are drawn, so a seat is either taken or empty.
  */
-export function ExamHall({ me, participants, online, enrolledCount, headline, footer, notice }: ExamHallProps) {
+export function ExamHall({ me, participants, online, seats: seatMap, enrolledCount, headline, footer, notice }: ExamHallProps) {
   const onlineSet = new Set(online.filter((id) => id === me || id in participants))
   onlineSet.add(me)
 
-  const enrolled = me in participants ? Object.keys(participants) : [me, ...Object.keys(participants)]
-  const ordered = [...enrolled].sort((a, b) => a.localeCompare(b))
-  const taken: Seat[] = ordered.map((id) => ({
-    kind: 'taken',
-    userId: id,
-    name: participants[id] || 'Katılımcı',
-    isMe: id === me,
-    present: onlineSet.has(id),
-  }))
+  // seat number -> person, for people who are in the room right now
+  const bySeat = new Map<number, Seat>()
+  for (const [userId, seatNo] of Object.entries(seatMap)) {
+    if (!onlineSet.has(userId)) continue
+    bySeat.set(seatNo, {
+      kind: 'taken',
+      userId,
+      name: participants[userId] || 'Katılımcı',
+      isMe: userId === me,
+    })
+  }
 
+  const highestSeat = Math.max(0, ...bySeat.keys())
   const seatCount = Math.max(
     MIN_ROWS * SEATS_PER_ROW,
-    Math.ceil(Math.max(taken.length, enrolledCount) / SEATS_PER_ROW) * SEATS_PER_ROW,
+    Math.ceil(Math.max(highestSeat, enrolledCount) / SEATS_PER_ROW) * SEATS_PER_ROW,
   )
-  const seats: Seat[] = [...taken]
-  for (let i = seats.length; i < seatCount; i++) seats.push({ kind: 'empty', key: `empty-${i}` })
+  const seats: Seat[] = Array.from(
+    { length: seatCount },
+    (_, i) => bySeat.get(i + 1) ?? { kind: 'empty', key: `empty-${i + 1}` },
+  )
 
   const rows: Seat[][] = []
   for (let i = 0; i < seats.length; i += SEATS_PER_ROW) rows.push(seats.slice(i, i + SEATS_PER_ROW))
 
-  const presentCount = ordered.filter((id) => onlineSet.has(id)).length
-  const myIndex = ordered.indexOf(me)
-  const mySeat = `${ROW_LETTERS[Math.floor(myIndex / SEATS_PER_ROW)] ?? '?'}${(myIndex % SEATS_PER_ROW) + 1}`
+  const presentCount = Math.max(1, bySeat.size)
+  const myNo = seatMap[me]
+  const mySeat = myNo
+    ? `${ROW_LETTERS[Math.floor((myNo - 1) / SEATS_PER_ROW)] ?? '?'}${((myNo - 1) % SEATS_PER_ROW) + 1}`
+    : null
 
   return (
     <section
@@ -105,9 +113,11 @@ export function ExamHall({ me, participants, online, enrolledCount, headline, fo
           </p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">
             {presentCount}
-            <span className="text-gray-300 dark:text-slate-600"> / {Math.max(enrolledCount, taken.length)}</span>
+            <span className="text-gray-300 dark:text-slate-600"> / {Math.max(enrolledCount, presentCount)}</span>
           </p>
-          <p className="mt-0.5 text-xs text-gray-500 dark:text-slate-400">Koltuğun {mySeat}</p>
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-slate-400">
+            {mySeat ? `Koltuğun ${mySeat}` : 'Koltuk ayrılıyor…'}
+          </p>
         </div>
       </div>
 
@@ -145,7 +155,7 @@ export function ExamHall({ me, participants, online, enrolledCount, headline, fo
               <span className="h-2.5 w-2.5 rounded-sm bg-gray-800 dark:bg-slate-200" /> Salonda
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm ring-1 ring-inset ring-gray-300 dark:ring-slate-600" /> Bekleniyor
+              <span className="h-2.5 w-2.5 rounded-sm bg-gray-50 ring-1 ring-inset ring-gray-200 dark:bg-slate-800/40 dark:ring-slate-700" /> Boş
             </span>
           </div>
         </div>
