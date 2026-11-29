@@ -8,8 +8,11 @@ export function getAdminErrorMessage(error: PostgrestError | Error | null): stri
   if (message.includes('unauthorized')) {
     return 'Bu işlem için yetkiniz yok.'
   }
-  if (message.includes('results cannot publish before exam ends')) {
-    return 'Sonuçlar sınav bitiş saatinden önce yayınlanamaz.'
+  if (message.includes('results cannot publish before exam ends') || message.includes('sınav bitmeden')) {
+    return 'Sonuçlar sınav bitmeden yayınlanamaz.'
+  }
+  if (message.includes('permission denied')) {
+    return 'Bu işlem için veritabanı izni yok. Lütfen yöneticiye bildirin.'
   }
   if (message.includes('exactly 5 options')) {
     return 'HMGSlab soruları için beş seçenek zorunludur.'
@@ -21,7 +24,7 @@ export function getAdminErrorMessage(error: PostgrestError | Error | null): stri
     return 'Soru bulunamadı.'
   }
   if (message.includes('outside the standard catalogue')) {
-    return 'Seçilen ders standart ders kapsamında değil. Soru yalnızca 19 standart dersten birine bağlanabilir.'
+    return 'Seçilen ders standart ders kapsamında değil. Soru yalnızca standart derslerden birine bağlanabilir.'
   }
   if (message.includes('does not belong to the selected subject')) {
     return 'Seçilen konu bu derse ait değil.'
@@ -34,11 +37,12 @@ export function getAdminErrorMessage(error: PostgrestError | Error | null): stri
   }
   if (
     message.includes('yayımlanamaz') ||
+    message.includes('silinemez') ||
     message.includes('değiştirilemez') ||
     message.includes('bir soru bulunamadı') ||
     message.includes('birden fazla kez')
   ) {
-    return error.message.replace(/^.*?(Yayımlanamaz|Başlamış|Yayındaki|Seçilen|Aynı)/, '$1')
+    return error.message.replace(/^.*?(Yayımlanamaz|Silinemez|Başlamış|Yayındaki|Seçilen|Aynı)/, '$1')
   }
   if (message.includes('foreign key')) {
     return 'Seçilen ders veya konu geçersiz.'

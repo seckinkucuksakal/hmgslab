@@ -60,6 +60,26 @@ export default async function run({ db, U, sql, q, chk, opts, std, topic, autoEn
   r = await q('adm', `update questions set question_text = 'x' where id = '${Q}'`)
   chk('question text still not directly writable', !r.ok && r.err.includes('permission denied'), r.err)
 
+  // the admin exam list publishes with a direct is_active update
+  const Q2 = (await q('adm', `select admin_create_question('${std}','${topic}','Q2','e','easy',true,${opts('B')}) id`)).rows[0].id
+  const D = (await q('adm', `select admin_save_exam(null,'${JSON.stringify({ title: 'Taslak', duration_minutes: 30, is_active: false, exam_mode: 'practice' })}'::jsonb,array['${Q2}']::uuid[]) id`)).rows[0].id
+  r = await q('adm', `update exams set is_active = true where id = '${D}' returning content_frozen_at`)
+  chk('admin publishes a draft from the list', r.ok && r.rows[0]?.content_frozen_at, r.err)
+  r = await q('adm', `update exams set is_active = false where id = '${D}' returning id`)
+  chk('admin unpublishes it again', r.ok && r.rows.length === 1, r.err)
+
+  // deleting exams: only empty drafts, only admins
+  r = await q('a', `select admin_delete_exam('${D}')`)
+  chk('non-admin cannot delete an exam', !r.ok && r.err.includes('Unauthorized'), r.err)
+  r = await q('adm', `select admin_delete_exam('${P}')`)
+  chk('published exam cannot be deleted', !r.ok && r.err.includes('yayındaki'), r.err)
+  await sql(`update exams set is_active = false where id = '${P}'`)
+  r = await q('adm', `select admin_delete_exam('${P}')`)
+  chk('draft with enrollments/results cannot be deleted', !r.ok && r.err.includes('Silinemez'), r.err)
+  r = await q('adm', `select admin_delete_exam('${D}') title`)
+  chk('empty draft is deleted', r.ok && r.rows[0].title === 'Taslak', r.err)
+  chk('its questions stay in the bank', (await db.query(`select count(*)::int n from questions where id = '${Q2}'`)).rows[0].n === 1)
+
   // display names: at most 20 characters
   r = await q('a', `update profiles set display_name = '${'x'.repeat(21)}' where id = '${U.a}'`)
   chk('21-character display name refused', !r.ok && r.err.includes('profiles_display_name_length'), r.err)

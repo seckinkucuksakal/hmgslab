@@ -33,6 +33,10 @@ create publication supabase_realtime; create schema private; alter default privi
   const files = fs.readdirSync(migrationsDir).filter((f) => /^\d{14}_.*\.sql$/.test(f)).sort()
   for (const f of files) await db.exec(fs.readFileSync(path.join(migrationsDir, f), 'utf8'))
 
+  // Like production: signed-in users cannot reach the private schema, so any
+  // code path that needs it must go through a security-definer function.
+  await db.exec(`revoke usage on schema private from anon, authenticated`)
+
   // Test fixture: most suites predate per-exam enrollment and only care about
   // what happens once a user is in. This trigger (sorted before
   // exam_attempts_require_enrollment) enrolls the user for free on attempt

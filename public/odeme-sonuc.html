@@ -10,6 +10,8 @@
       main { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; }
       h1 { margin: 0; font-size: 18px; font-weight: 600; }
       p { margin: 8px 0 0; font-size: 14px; color: #6b7280; }
+      a { display: inline-block; margin-top: 20px; padding: 9px 18px; border-radius: 8px; background: #2563eb; color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; }
+      a[hidden] { display: none; }
     </style>
   </head>
   <body>
@@ -20,6 +22,7 @@
       <div>
         <h1 id="title">Ödeme işleniyor…</h1>
         <p id="detail">Lütfen bu pencereyi kapatma.</p>
+        <a id="back" href="/denemeler" hidden>Denemelere dön</a>
       </div>
     </main>
     <script src="/odeme-sonuc.js"></script>

@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { getAdminErrorMessage } from '../../lib/admin-errors'
 import { routes } from '../../lib/routes'
 import { primaryButton } from '../../lib/ui'
+import { useConfirm } from '../../hooks/useConfirm'
 import {
   AdminChips,
   AdminEmpty,
@@ -22,6 +23,7 @@ type ExamRow = {
   duration_minutes: number
   is_active: boolean
   updated_at: string
+  created_at: string
   exam_mode: 'practice' | 'scheduled'
   scheduled_start_at: string | null
   scheduled_end_at: string | null
@@ -49,6 +51,20 @@ const stageTone: Record<Stage, DotTone> = {
 }
 
 type Filter = 'all' | 'scheduled' | 'practice' | 'draft'
+type Sort = 'newest' | 'oldest' | 'title'
+
+const sortLabels: Record<Sort, string> = {
+  newest: 'En yeni önce',
+  oldest: 'En eski önce',
+  title: 'Ada göre (A–Z)',
+}
+
+/**
+ * The date an exam is "about": a live exam's start time, otherwise when it was
+ * created. Publishing / unpublishing never moves an exam in the list.
+ */
+const examDate = (exam: { exam_mode: string; scheduled_start_at: string | null; created_at: string }) =>
+  Date.parse(exam.exam_mode === 'scheduled' && exam.scheduled_start_at ? exam.scheduled_start_at : exam.created_at)
 
 const dateFormatter = new Intl.DateTimeFormat('tr-TR', {
   timeZone: 'Europe/Istanbul',
@@ -75,10 +91,12 @@ const questionCount = (exam: ExamRow) => exam.exam_questions[0]?.count ?? 0
 
 export function AdminExamsPage() {
   const navigate = useNavigate()
+  const confirm = useConfirm()
   const [exams, setExams] = useState<ExamRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
+  const [sort, setSort] = useState<Sort>('newest')
   const [busyId, setBusyId] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [now, setNow] = useState(() => Date.now())
@@ -88,9 +106,9 @@ export function AdminExamsPage() {
     supabase
       .from('exams')
       .select(
-        'id, title, duration_minutes, is_active, updated_at, exam_mode, scheduled_start_at, scheduled_end_at, results_publish_at, exam_questions(count)',
+        'id, title, duration_minutes, is_active, updated_at, created_at, exam_mode, scheduled_start_at, scheduled_end_at, results_publish_at, exam_questions(count)',
       )
-      .order('updated_at', { ascending: false })
+      .order('created_at', { ascending: false })
       .then(({ data, error: fetchError }) => {
         if (cancelled) return
         if (fetchError) {
@@ -123,12 +141,53 @@ export function AdminExamsPage() {
     }),
     [exams, stages],
   )
-  const visible = exams.filter((e) =>
-    filter === 'all' ? true : filter === 'draft' ? !e.is_active : e.is_active && e.exam_mode === filter,
-  )
+  const visible = exams
+    .filter((e) =>
+      filter === 'all' ? true : filter === 'draft' ? !e.is_active : e.is_active && e.exam_mode === filter,
+    )
+    .sort((a, b) =>
+      sort === 'title'
+        ? a.title.localeCompare(b.title, 'tr')
+        : sort === 'oldest'
+          ? examDate(a) - examDate(b)
+          : examDate(b) - examDate(a),
+    )
 
   const handleToggleActive = async (exam: ExamRow) => {
     if (busyId) return
+    const publishing = !exam.is_active
+    const live = exam.exam_mode === 'scheduled'
+    const ok = await confirm(
+      publishing
+        ? {
+            title: 'Deneme yayımlansın mı?',
+            message: (
+              <>
+                <span className="font-medium text-gray-900">{exam.title}</span>
+                {live
+                  ? ' kullanıcılara görünür ve kayıt açılır. Yayımlanınca sorular dondurulur; sınav başladıktan sonra süre ve tarih değiştirilemez.'
+                  : ' kullanıcılara görünür. Yayımlanınca sorular dondurulur.'}
+              </>
+            ),
+            details: [
+              { label: 'Soru', value: questionCount(exam) },
+              { label: 'Süre', value: `${exam.duration_minutes} dk` },
+            ],
+            confirmLabel: 'Yayımla',
+          }
+        : {
+            title: 'Yayından kaldırılsın mı?',
+            message: (
+              <>
+                <span className="font-medium text-gray-900">{exam.title}</span>
+                {' artık kullanıcılara görünmez ve yeni kayıt alınmaz. Mevcut sonuçlar silinmez.'}
+              </>
+            ),
+            confirmLabel: 'Yayından kaldır',
+            tone: 'danger',
+          },
+    )
+    if (!ok) return
     setBusyId(exam.id)
     const { error: updateError } = await supabase
       .from('exams')
@@ -139,6 +198,31 @@ export function AdminExamsPage() {
       setError(getAdminErrorMessage(updateError))
       return
     }
+    setReloadKey((key) => key + 1)
+  }
+
+  const handleDelete = async (exam: ExamRow) => {
+    if (busyId) return
+    const ok = await confirm({
+      title: 'Deneme kalıcı olarak silinsin mi?',
+      message: (
+        <>
+          <span className="font-medium text-gray-900">{exam.title}</span>
+          {' silinecek. Bu işlem geri alınamaz. Denemedeki sorular soru bankasında kalır.'}
+        </>
+      ),
+      confirmLabel: 'Kalıcı olarak sil',
+      tone: 'danger',
+    })
+    if (!ok) return
+    setBusyId(exam.id)
+    const { error: deleteError } = await supabase.rpc('admin_delete_exam', { p_exam_id: exam.id })
+    setBusyId(null)
+    if (deleteError) {
+      setError(getAdminErrorMessage(deleteError))
+      return
+    }
+    setError(null)
     setReloadKey((key) => key + 1)
   }
 
@@ -175,7 +259,7 @@ export function AdminExamsPage() {
             </div>
           )}
 
-          <div className="mt-6">
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
             <AdminChips<Filter>
               label="Deneme filtresi"
               value={filter}
@@ -187,6 +271,20 @@ export function AdminExamsPage() {
                 { key: 'draft', label: 'Taslak', count: counts.draft },
               ]}
             />
+            <label className="flex items-center gap-2 text-xs text-gray-500">
+              Sırala
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as Sort)}
+                className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              >
+                {(Object.keys(sortLabels) as Sort[]).map((key) => (
+                  <option key={key} value={key}>
+                    {sortLabels[key]}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
           {visible.length === 0 ? (
@@ -244,6 +342,16 @@ export function AdminExamsPage() {
                             >
                               {busyId === exam.id ? 'Kaydediliyor…' : exam.is_active ? 'Yayından kaldır' : 'Yayımla'}
                             </button>
+                            {!exam.is_active && (
+                              <button
+                                type="button"
+                                disabled={busyId !== null}
+                                onClick={() => void handleDelete(exam)}
+                                className="inline-flex items-center rounded-lg border border-red-100 bg-white px-2.5 py-1 text-xs font-medium text-red-600 transition hover:border-red-200 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                Sil
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>

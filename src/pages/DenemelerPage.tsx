@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import {
   fetchStudentExams,
@@ -33,6 +33,20 @@ function sortNewestFirst(list: StudentExamListItem[]): StudentExamListItem[] {
 export function DenemelerPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  // Set when a 3D Secure flow sent the whole tab to /odeme-sonuc.html, which
+  // then redirects here. Read once, then removed from the address bar.
+  const [paymentNotice, setPaymentNotice] = useState<'basarili' | 'hata' | null>(() => {
+    const value = searchParams.get('odeme')
+    return value === 'basarili' || value === 'hata' ? value : null
+  })
+  useEffect(() => {
+    if (!searchParams.has('odeme')) return
+    const next = new URLSearchParams(searchParams)
+    next.delete('odeme')
+    setSearchParams(next, { replace: true })
+    notifyCreditsChanged()
+  }, [searchParams, setSearchParams])
   const confirm = useConfirm()
   const [exams, setExams] = useState<StudentExamListItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -332,6 +346,44 @@ export function DenemelerPage() {
 
   return (
     <div>
+      {paymentNotice && (
+        <div
+          role="status"
+          className={`mb-5 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm ${
+            paymentNotice === 'basarili'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300'
+              : 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300'
+          }`}
+        >
+          <span
+            aria-hidden
+            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${
+              paymentNotice === 'basarili' ? 'bg-emerald-500' : 'bg-red-500'
+            }`}
+          >
+            {paymentNotice === 'basarili' ? '✓' : '!'}
+          </span>
+          <span className="flex-1">
+            {paymentNotice === 'basarili' ? (
+              <>
+                <span className="font-semibold">Ödeme başarılı.</span> Kaydın tamamlandı; denemeye aşağıdan girebilirsin.
+              </>
+            ) : (
+              <>
+                <span className="font-semibold">Ödeme tamamlanamadı.</span> Kartından para çekilmedi, tekrar deneyebilirsin.
+              </>
+            )}
+          </span>
+          <button
+            type="button"
+            onClick={() => setPaymentNotice(null)}
+            className="shrink-0 rounded-md px-2 py-1 text-xs font-medium opacity-70 hover:opacity-100"
+            aria-label="Bildirimi kapat"
+          >
+            Kapat
+          </button>
+        </div>
+      )}
       {error && (
         <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
           {error}
